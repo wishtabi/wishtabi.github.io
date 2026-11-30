@@ -318,6 +318,8 @@ details.more[open] summary{margin-bottom:12px}
 .lc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
 .lc-name{display:flex;flex-direction:column;min-width:0}
 .lc-row .btn{min-width:96px}
+.shop-loc{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.shop-loc .chip{padding:3px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px}
 
 /* bottom nav */
 .tabs{position:fixed;bottom:0;inset-inline:0;margin:0 auto;max-width:480px;z-index:20;background:var(--surface);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
@@ -449,7 +451,7 @@ details.orig span{font-size:13px;color:var(--muted)}
 .cities{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px;align-items:start}
 .citybox{padding:12px;gap:10px}
 .citybox .card-h{display:flex;align-items:center;gap:6px;margin:0}
-.clist{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow-y:auto}
+.citylist{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow-y:auto}
 .crow{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:4px 4px 4px 2px;min-height:48px}
 .crow.on{border-color:#EB8420;background:rgba(235,132,32,.1);box-shadow:inset -4px 0 0 #EB8420}
 .crow .cname{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:none;border:0;padding:4px 8px;text-align:start;color:var(--ink);font:inherit;cursor:pointer}
@@ -475,8 +477,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.15';
-const NEED_SERVER = '3.6'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.16';
+const NEED_SERVER = '3.7'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1497,7 +1499,7 @@ function authView() {
         ${f('r-details', 'details', tx('العنوان التفصيلي', 'Address details'), `placeholder="${tx('الشارع، رقم البيت أو العمارة', 'Street, house or building number')}"`)}` : ''}
       ${r.role === 'provider' ? catPicker('reg', r.cats) + `
         ${f('r-hours', 'hours', tx('أوقات العمل', 'Working hours'), `placeholder="${tx('مثال: 7 ص – 11 م', 'e.g. 7 AM – 11 PM')}"`)}
-        <div class="field-label">${tx('الأحياء اللي تخدمها', 'Districts you serve')}</div>${cityChecks(r, 'reg', 'regDistricts', 'rd', r.districts, state.config, tx('المدينة', 'City'))}` : ''}
+        ${cityDistFields(r, 'reg', 'rp', state.config, [tx('مدينة المحل', 'Shop city'), tx('حي المحل', 'Shop district')])}` : ''}
       ${r.role === 'courier' ? f('r-vehicle', 'vehicle', tx('السيارة', 'Vehicle'), `placeholder="${tx('مثال: هايلكس 2019', 'e.g. Hilux 2019')}"`) : ''}
       ${r.role !== 'customer' || en || r.lang !== 'ar' ? `<label class="fld" for="r-lang"><span>${langLbl}</span>${langSelect('r-lang', r.lang, 'data-bind="reg.lang"')}</label>` : ''}
       ${r.role !== 'customer' ? `<div class="note info">${icon('shield', 'sm')} ${tx('حسابك يتفعّل بعد اعتماد إدارة المنصة.', 'Your account is activated after the platform admin approves it.')}</div>` : ''}
@@ -2034,7 +2036,7 @@ VIEWS.p_shop = u => {
     ${u.allowLater && canLaterMgmt() ? `<div class="later-mode"><div class="field-label">مين يقدر يختار الآجل؟</div>
       <label class="radio-row" for="lm-all"><input type="radio" id="lm-all" name="laterMode" value="all" ${u.laterMode !== 'chosen' ? 'checked' : ''}><span><b>كل العملاء إلا اللي أمنعهم</b></span></label>
       <label class="radio-row" for="lm-chosen"><input type="radio" id="lm-chosen" name="laterMode" value="chosen" ${u.laterMode === 'chosen' ? 'checked' : ''}><span><b>العملاء اللي أختارهم فقط</b></span></label></div>` : ''}
-    <div class="field-label">الأحياء اللي تخدمها</div>${distChecks('districts', 's-d', u.districts)}
+    <div class="field-label">موقع المحل</div><div class="shop-loc">${icon('pin', 'sm')}<b>${esc(cityOfDist(u.districts[0]) || '')}</b>${u.districts.map(d => `<span class="chip">${esc(distLabel(d))}</span>`).join('')}</div><p class="muted xs" style="margin:-2px 2px 0">لتغيير المدينة أو الحي تواصل مع إدارة المنصة.</p>
     <button class="btn dark block">حفظ</button></form>`) +
   laterCustCard(u) +
   card('شعار المحل', `<div class="logo-row"><div class="logo-prev">${shopLogo(u) ? `<img src="${shopLogo(u)}" alt="شعار المحل">` : 'بدون شعار'}</div>
@@ -2098,6 +2100,7 @@ function distChecks(name, pre, selected, src) {
   return cs.length > 1 ? cs.map(c => `<div class="city-h">${icon('pin', 'sm')} ${esc(c.name)}</div>${box(c.list)}`).join('') : box(cs.flatMap(c => c.list));
 }
 /* المدينة أولاً ثم أحياؤها: obj = كائن الحالة (state.reg / state.addrForm)، path = اسمه في data-bind */
+function distLabel(k, src) { for (const c of distEntries(citiesOf(src))) { const x = c.list.find(y => y.k === k); if (x) return x.n } return k }
 function cityOfDist(k, src) { const e = distEntries(citiesOf(src)).filter(c => c.list.length); return (e.find(c => c.list.some(x => x.k === k)) || e[0] || {}).name }
 function cityDistFields(obj, path, idp, src, labels) {
   const e = distEntries(citiesOf(src)).filter(c => c.list.length);
@@ -2124,8 +2127,8 @@ VIEWS.a_cities = u => {
     ? `<form class="crow edit" data-form="cityRen" data-kind="${kind}" data-old="${esc(name)}"><input name="v" value="${esc(name)}" maxlength="40" required aria-label="الاسم الجديد"><button class="btn dark sm">حفظ</button><button type="button" class="ib" data-act="cityEdit" aria-label="إلغاء">${icon('x', 'sm')}</button></form>`
     : `<div class="crow ${on ? 'on' : ''}">${kind === 'c' ? `<button class="cname" data-act="citySel" data-k="${esc(name)}">` : '<span class="cname">'}<b>${esc(name)}</b><small>${sub}</small>${kind === 'c' ? '</button>' : '</span>'}<button class="ib" data-act="cityEdit" data-kind="${kind}" data-k="${esc(name)}" aria-label="تعديل ${esc(name)}">${icon('edit', 'sm')}</button><button class="ib del" data-act="cityDel" data-kind="${kind}" data-k="${esc(name)}" aria-label="حذف ${esc(name)}">${icon('trash', 'sm')}</button></div>`;
   const add = (kind, ph) => `<form class="cadd" data-form="cityAdd" data-kind="${kind}"><input name="v" maxlength="40" placeholder="${ph}" required aria-label="${ph}"><button class="btn primary sm" aria-label="إضافة">${icon('plus', 'sm')}</button></form>`;
-  const cBox = `<section class="card citybox"><h3 class="card-h">المدن <span class="muted xs">${cs.length}</span></h3><div class="clist">${cs.map(c => row('c', c.name, plural(c.list.length, 'حي واحد', 'حيّان', 'أحياء'), c === sel)).join('')}</div>${add('c', 'مدينة جديدة')}</section>`;
-  const dBox = `<section class="card citybox"><h3 class="card-h">أحياء ${esc(sel.name)} <span class="muted xs">${sel.list.length}</span></h3><div class="clist">${sel.list.length ? sel.list.map(x => { const n = cityUse(x.k); return row('d', x.n, n ? plural(n, 'مستخدم واحد', 'مستخدمان', 'مستخدمين') : 'ما عليه أحد', false) }).join('') : '<p class="muted sm center-t" style="margin:12px 0">ما فيه أحياء بعد. أضف أول حي تحت.</p>'}</div>${add('d', 'حي جديد في ' + sel.name)}</section>`;
+  const cBox = `<section class="card citybox"><h3 class="card-h">المدن <span class="muted xs">${cs.length}</span></h3><div class="citylist">${cs.map(c => row('c', c.name, plural(c.list.length, 'حي واحد', 'حيّان', 'أحياء'), c === sel)).join('')}</div>${add('c', 'مدينة جديدة')}</section>`;
+  const dBox = `<section class="card citybox"><h3 class="card-h">أحياء ${esc(sel.name)} <span class="muted xs">${sel.list.length}</span></h3><div class="citylist">${sel.list.length ? sel.list.map(x => { const n = cityUse(x.k); return row('d', x.n, n ? plural(n, 'مستخدم واحد', 'مستخدمان', 'مستخدمين') : 'ما عليه أحد', false) }).join('') : '<p class="muted sm center-t" style="margin:12px 0">ما فيه أحياء بعد. أضف أول حي تحت.</p>'}</div>${add('d', 'حي جديد في ' + sel.name)}</section>`;
   return `<div class="cities">${cBox}${dBox}</div><p class="muted xs center-t">اضغط المدينة تظهر أحياؤها. نفس اسم الحي مسموح في أكثر من مدينة، بس ما يتكرر داخل المدينة نفسها.</p>`;
 };
 function saveCities(cs, msg) { run('saveCities', { cities: cs }, msg, () => { state.cityEd = null }) }
@@ -2354,6 +2357,7 @@ function sheetHtml() {
       ${lock ? `<p class="muted xs" style="margin:-4px 2px 0">ما تقدر تغيّر نوع حسابك أنت.</p>` : ''}
       ${!lock && (r === 'manager' || r === 'staff') ? `<label class="fld" for="eu-shop"><span>المحل</span><select id="eu-shop" name="shopId" required>${shops.length ? '' : '<option value="">ما فيه محلات</option>'}${shops.map(y => `<option value="${y.id}" ${x.shopId === y.id ? 'selected' : ''}>${esc(y.name)}</option>`).join('')}</select></label>` : ''}
       ${!lock && r === 'provider' && cur !== 'provider' && !(x.cats || []).length ? `<label class="fld" for="eu-cat"><span>خدمته</span><select id="eu-cat" name="cat">${CATS.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select></label>` : ''}
+      ${r === 'provider' ? (() => { const L = state.euLoc || (state.euLoc = { district: (x?.districts || [])[0] || '' }); return `<div class="row2">${cityDistFields(L, 'euLoc', 'eu', null, ['مدينة المحل', 'حي المحل'])}</div>` })() : ''}
       ${!lock && r !== cur ? `<div class="note ${r === 'admin' ? 'bad' : ''}">${icon('shield', 'sm')}<span>${r === 'admin' ? 'مدير المنصة يشوف كل البيانات ويعتمد ويوقف الحسابات ويعدّلها. تأكد إنه شخص تثق فيه.' : r === 'manager' ? 'مدير المحل يدخل برقمه ورمزه، وله صلاحيات صاحب المحل: الطلبات والقائمة والأسعار والدخل والموظفين.' : r === 'staff' ? 'موظف المحل يدخل برقمه ورمزه، ويشتغل على طلبات المحل وتوفّر الأصناف.' : x.role === 'provider' ? 'بعد التغيير يختفي المحل من قوائم العملاء، وموظفوه ما يقدرون يدخلون.' : `بيصير ${ROLE[r]}، ويدخل بنفس رقمه ورمزه.`}</span></div>` : ''}` })()}
     <button class="btn primary block">حفظ التعديل</button></form>` }
   if (s.type === 'resetPin') { const x = (db.users || []).find(y => y.id === s.id); h = `<h2>رمز جديد لـ ${esc(x?.name)}</h2><p class="muted sm">اكتب رمزاً من 4 أرقام وبلّغه لصاحب الحساب. يُفك القفل تلقائياً.</p><form data-form="resetPin" class="stack">
@@ -2433,7 +2437,7 @@ const ACT = {
   open(d) { if (d.v === 'order') { state.rate = 5; state.rateText = '' } go(d.v, d.v === 'order' ? +d.id : d.id) },
   back() { const t = state.stack.pop(); if (t && t.v === 'provider') state.compose.target = null; render() },
   sheet(d) {
-    state.euRole = ''; state.euDraft = null;
+    state.euRole = ''; state.euDraft = null; state.euLoc = null;
     if (d.type === 'final') { state.sheet = { type: 'final', id: +d.id, k: d.k || '' }; render(); return }
     if (d.type === 'addr') { const a = d.id ? myAddrs().find(x => x.id === d.id) : null; state.addrForm = a ? { label: a.label, district: a.district, details: a.details || '', nat: a.nat || '', lat: a.lat, lng: a.lng } : { label: myAddrs().length ? 'العمل' : 'البيت', district: defAddr()?.district || db.settings.districts[0], details: '', nat: '', lat: null, lng: null }; state.locForm = state.addrForm; state.autoLocate = !hasLoc(state.addrForm) }
     if (d.type === 'shopLoc') { state.locForm = { lat: me().loc?.lat || null, lng: me().loc?.lng || null }; state.autoLocate = !hasLoc(state.locForm) }
@@ -2584,6 +2588,7 @@ document.addEventListener('change', e => {
   if (/^cl-/.test(e.target.id)) { const f = e.target.form, fd = new FormData(f); state.cleanDraft = { scope: fd.get('scope'), before: fd.get('before'), withDue: fd.get('withDue') === 'on' }; state.clean = null; render(); return }
   if (e.target.id === 'eu-role') { state.euDraft = { name: $('#eu-name').value, phone: $('#eu-phone').value }; state.euRole = e.target.value; render(); return }
   const t = e.target;
+  if (t.id === 'eu-city') state.euDraft = { name: $('#eu-name').value, phone: $('#eu-phone').value };
   if (t.dataset.rerender) { const [o, k] = t.dataset.bind.split('.'); state[o][k] = t.value; render(); return }
   if (t.name === 'cid' && state.sheet?.type === 'catalog') {
     const sel = state.sheet.sel, v = t.value; if (t.checked) { if (!sel.includes(v)) sel.push(v) } else sel.splice(sel.indexOf(v), 1);
@@ -2697,9 +2702,9 @@ const FORMS = {
     if (!/^\d{4}$/.test(digits(r.pin))) { toast(enMsg('الرمز السري 4 أرقام')); return }
     if (digits(r.pin) !== digits(r.pin2)) { toast(enMsg('الرمزان غير متطابقين')); return }
     if (r.role === 'provider' && !r.cats.length) { toast(enMsg('اختر خدمة واحدة على الأقل')); return }
-    if (r.role === 'provider' && !r.districts.length) { toast(enMsg('اختر حياً واحداً على الأقل')); return }
+    if (r.role === 'provider' && !r.district) { toast(enMsg('اختر حياً واحداً على الأقل')); return }
     const districts = state.config?.districts || [];
-    run('register', { ref: lsGet(LS_REF) || '', role: r.role, name: r.name.trim(), phone: digits(r.phone), pin: digits(r.pin), district: r.district || districts[0], details: r.details.trim(), cat: r.cats[0], cats: r.cats, hours: r.hours.trim(), vehicle: r.vehicle.trim(), districts: r.districts, lang: r.lang },
+    run('register', { ref: lsGet(LS_REF) || '', role: r.role, name: r.name.trim(), phone: digits(r.phone), pin: digits(r.pin), district: r.district || districts[0], details: r.details.trim(), cat: r.cats[0], cats: r.cats, hours: r.hours.trim(), vehicle: r.vehicle.trim(), districts: r.role === 'provider' ? [r.district] : r.districts, lang: r.lang },
       () => me().status === 'active' ? `أهلاً ${me().name}، حسابك جاهز` : 'وصل طلب انضمامك للإدارة', () => { state.boot = 'ready'; state.tab = ''; const gr = state.guest && state.guest.shop.id; state.guest = null; if (gr && me().role === 'customer') setTimeout(() => { lsSet(LS_REF, ''); if (P(gr)) go('provider', gr) }, 0); state.reg = { role: 'customer', name: '', phone: '', pin: '', pin2: '', district: '', details: '', cat: '', cats: [], hours: '', vehicle: '', districts: [], lang: UI } });
   },
   'text-order'(f) {
@@ -2726,12 +2731,12 @@ const FORMS = {
   staffPin(f) { const pin = digits(new FormData(f).get('pin')); if (!/^\d{4}$/.test(pin)) { toast('الرمز 4 أرقام'); return } run('staffStatus', { userId: state.sheet.id, pin }, 'تم تعيين الرمز', () => { state.sheet = null }) },
   editUser(f) { const fd = new FormData(f), x = (db.users || []).find(y => y.id === state.sheet.id), role = fd.get('role') || (x ? roleKey(x) : '');
     if (role === 'admin' && x?.role !== 'admin' && !confirm(`تأكيد: ${x?.name} يصير مدير منصة بكامل الصلاحيات؟`)) return;
-    run('editUser', { userId: state.sheet.id, name: (fd.get('name') || '').trim(), phone: fd.get('phone') || x?.phone, role, cat: fd.get('cat') || '', shopId: fd.get('shopId') || '' }, role !== (x ? roleKey(x) : '') ? `تم التعديل، وصار ${ROLE[role]}` : 'تم حفظ التعديل', () => { state.sheet = null; state.euRole = ''; state.euDraft = null }) },
+    run('editUser', { userId: state.sheet.id, name: (fd.get('name') || '').trim(), phone: fd.get('phone') || x?.phone, role, cat: fd.get('cat') || '', shopId: fd.get('shopId') || '', district: role === 'provider' && state.euLoc ? state.euLoc.district : '' }, role !== (x ? roleKey(x) : '') ? `تم التعديل، وصار ${ROLE[role]}` : 'تم حفظ التعديل', () => { state.sheet = null; state.euRole = ''; state.euDraft = null }) },
   resetPin(f) { const pin = digits(new FormData(f).get('pin')); if (!/^\d{4}$/.test(pin)) { toast('الرمز 4 أرقام'); return } const id = state.sheet.id; run('resetPin', { userId: id, pin }, 'تم تعيين الرمز الجديد', () => { state.sheet = null }) },
   shop(f) {
-    const fd = new FormData(f), ds = fd.getAll('districts'); if (!ds.length) { toast('اختر حياً واحداً على الأقل'); return }
+    const fd = new FormData(f);
     const cats = fd.getAll('shopCats'); if (!cats.length) { toast('اختر خدمة واحدة على الأقل'); return }
-    run('saveShop', { cats, name: fd.get('name').trim(), hours: fd.get('hours').trim(), districts: ds, visitFee: fd.get('visitFee'), deliveryFee: fd.get('deliveryFee'), minOrder: fd.get('minOrder'), delivers: fd.get('delivers') === 'on', usesCourier: fd.get('usesCourier') === 'on', allowLater: fd.get('allowLater') === 'on', laterMode: fd.get('laterMode') || undefined }, 'حُفظت بيانات المحل', () => { state.shopCats = null });
+    run('saveShop', { cats, name: fd.get('name').trim(), hours: fd.get('hours').trim(), visitFee: fd.get('visitFee'), deliveryFee: fd.get('deliveryFee'), minOrder: fd.get('minOrder'), delivers: fd.get('delivers') === 'on', usesCourier: fd.get('usesCourier') === 'on', allowLater: fd.get('allowLater') === 'on', laterMode: fd.get('laterMode') || undefined }, 'حُفظت بيانات المحل', () => { state.shopCats = null });
   },
   item(f) {
     const fd = new FormData(f), name = fd.get('name').trim(), price = fd.get('price'); if (!name || price === '') { toast('اكتب الاسم والسعر'); return }
