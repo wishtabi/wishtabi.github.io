@@ -311,6 +311,13 @@ details.more[open] summary{margin-bottom:12px}
 .checks label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--ink)}
 .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .toggle-row span{display:flex;flex-direction:column}
+.later-mode{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.radio-row{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:36px} .radio-row input{width:18px;height:18px;accent-color:#EB8420}
+.later-cust{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:6px 2px;flex-wrap:wrap}
+.bad-t{color:var(--bad)}
+.lc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
+.lc-name{display:flex;flex-direction:column;min-width:0}
+.lc-row .btn{min-width:96px}
 
 /* bottom nav */
 .tabs{position:fixed;bottom:0;inset-inline:0;margin:0 auto;max-width:480px;z-index:20;background:var(--surface);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
@@ -468,8 +475,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.14';
-const NEED_SERVER = '3.5'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.15';
+const NEED_SERVER = '3.6'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1846,12 +1853,28 @@ function totalsCard(o) {
     ${showComm ? `<div class="line"><span class="muted sm">العمولة</span><span class="muted sm">${o.rates?.trial ? 'مجانية (فترة التجربة)' : `المنصة ${money(f.platform)}${o.brokerId ? ` · المنسّق ${money(f.broker)}` : ''}`}</span></div>` : ''}</div>
     ${payNote(o, visitOpen)}`);
 }
+const canLaterMgmt = () => { const u = me(); return u.role === 'provider' && (!u.staff || u.staff.manager) };
+const custLaterOK = cid => { const u = me(); return u.laterMode === 'chosen' ? (u.laterAllow || []).includes(cid) : !(u.laterBlock || []).includes(cid) };
+/* سطر صغير للمحل: هل هذا العميل مسموح له بالآجل؟ */
+function custLaterLine(o) {
+  const u = me(); if (u.role !== 'provider' || !u.allowLater || !canLaterMgmt() || !o.customerId) return '';
+  const ok = custLaterOK(o.customerId);
+  return `<div class="later-cust"><span>${icon('wallet', 'xs')} الآجل لـ${esc(o.customerName)}: <b class="${ok ? '' : 'bad-t'}">${ok ? 'مسموح' : 'غير مسموح'}</b></span><button class="link" data-act="laterCust" data-id="${o.customerId}" data-k="${ok ? '' : '1'}">${ok ? 'امنعه' : 'اسمح له'}</button></div>`;
+}
 function payNote(o, visitOpen) {
   const u = me(), ps = payState(o);
+  const mineP = u.role === 'provider' && (o.providerId === u.id || (!o.providerId && o.status === 'new'));
+  if (o.pay === 'later' && mineP && ['new', 'accepted'].includes(o.status)) return `<div class="note bad">${icon('wallet', 'sm')}<span>العميل اختار الدفع <b>آجل</b>.</span></div>
+    <button class="btn ghost block sm" data-act="sheet" data-type="toCOD" data-id="${o.id}">${icon('wallet', 'sm')} حوّله للدفع عند الاستلام</button>${custLaterLine(o)}`;
+  if (o.payWas === 'later' && o.pay !== 'later' && !['cancelled', 'rejected'].includes(o.status)) {
+    const pre = ['new', 'accepted'].includes(o.status);
+    if (u.role === 'customer') return `<div class="note warn">${icon('wallet', 'sm')}<span>حوّل مقدم الخدمة طلبك من <b>آجل</b> إلى <b>الدفع عند الاستلام</b>.${pre ? ' إذا ما يناسبك تقدر تلغي الطلب قبل بدء التنفيذ.' : ''}</span></div>`;
+    return `<div class="note">${icon('wallet', 'sm')}<span>تحوّل الطلب من آجل إلى الدفع عند الاستلام.</span></div>${mineP || o.providerId === u.id ? custLaterLine(o) : ''}`;
+  }
   if (o.pay === 'later') {
     if (ps === 'paid') return `<div class="note">${icon('wallet', 'sm')} كان الدفع آجلاً، وتم السداد ${o.paidAt ? dtText(o.paidAt) : ''}.</div>`;
     const canMark = ['delivered', 'closed'].includes(o.status) && ((u.role === 'provider' && o.providerId === u.id) || u.role === 'admin');
-    return `<div class="note bad">${icon('wallet', 'sm')}<span>الدفع آجل${['delivered', 'closed'].includes(o.status) ? ` · المبلغ ${money(o.total)} لم يُسدَّد بعد` : ' · يُسدَّد لاحقاً'}.</span></div>${canMark ? `<button class="btn primary block" data-act="markPaid" data-id="${o.id}">${icon('check', 'sm')} تم السداد · ${money(o.total)}</button>` : ''}`;
+    return `${u.role === 'provider' && o.providerId === u.id ? custLaterLine(o) : ''}<div class="note bad">${icon('wallet', 'sm')}<span>الدفع آجل${['delivered', 'closed'].includes(o.status) ? ` · المبلغ ${money(o.total)} لم يُسدَّد بعد` : ' · يُسدَّد لاحقاً'}.</span></div>${canMark ? `<button class="btn primary block" data-act="markPaid" data-id="${o.id}">${icon('check', 'sm')} تم السداد · ${money(o.total)}</button>` : ''}`;
   }
   return `<div class="note">${icon('wallet', 'sm')} ${visitOpen ? 'السعر النهائي يتفق عليه الفني معك في الموقع، والدفع بعد التنفيذ.' : ['delivered', 'closed'].includes(o.status) ? 'تم الدفع عند الاستلام.' : `الدفع عند الاستلام${o.needsCourier ? '، ويحصّله المندوب' : ''}.`}</div>`;
 }
@@ -1984,6 +2007,18 @@ VIEWS.p_income = u => {
       ? groupedOrders(mine, o => o.doneBy || u.id, o => !o.doneBy || o.doneBy === u.id ? `${u.name} (المالك)` : o.doneByName || 'موظف سابق', 'ما فيه طلبات منتهية في هذه الفترة.', 'موظف')
       : groupedOrders(mine, o => o.customerId, o => o.customerName, 'ما فيه طلبات منتهية في هذه الفترة.')}</section>`;
 };
+/* عملاء المحل مع الآجل: سماح أو منع لكل عميل */
+function laterCustCard(u) {
+  if (!u.allowLater || !canLaterMgmt()) return '';
+  const m = {};
+  (db.orders || []).filter(o => o.providerId === u.id && o.customerId).forEach(o => {
+    const x = m[o.customerId] || (m[o.customerId] = { id: o.customerId, name: o.customerName, n: 0, due: 0, last: 0 });
+    x.n++; x.last = Math.max(x.last, o.createdAt); if (isDue(o) && ['delivered', 'closed'].includes(o.status)) x.due += o.total;
+  });
+  const list = Object.values(m).sort((a, b) => b.last - a.last), chosen = u.laterMode === 'chosen';
+  return card('الآجل للعملاء', `<p class="muted sm" style="margin:0 0 8px">${chosen ? 'الآجل يطلع بس للعملاء اللي تسمح لهم هنا.' : 'الآجل يطلع لكل العملاء إلا اللي تمنعهم هنا.'} العميل الممنوع يشوف «عند الاستلام» فقط، بدون أي رسالة.</p>
+    ${list.length ? `<div class="stack" style="gap:6px">${list.map(x => { const ok = custLaterOK(x.id); return `<div class="lc-row"><span class="lc-name"><b>${esc(x.name)}</b><small class="muted">${plural(x.n, 'طلب واحد', 'طلبان', 'طلبات')}${x.due ? ` · <span class="bad-t">عليه ${money(x.due)}</span>` : ''}</small></span><button class="btn sm ${ok ? 'good' : 'ghost'}" data-act="laterCust" data-id="${x.id}" data-k="${ok ? '' : '1'}" aria-pressed="${ok}">${ok ? 'مسموح' : 'غير مسموح'}</button></div>` }).join('')}</div>` : '<p class="muted sm center-t">يظهر هنا العملاء بعد أول طلب منك.</p>'}`);
+}
 VIEWS.p_shop = u => {
   const c = CAT(u.cat), sel = state.shopCats || catsOf(u), k = kindOf(u.cat);
   return card('بيانات المحل', `<form data-form="shop" class="stack">
@@ -1996,8 +2031,12 @@ VIEWS.p_shop = u => {
       <label class="toggle-row" for="s-delivers"><span><b>أوصّل الطلبات</b><small class="muted">إذا أطفأته يكون الاستلام من المحل فقط</small></span><input type="checkbox" id="s-delivers" name="delivers" ${u.delivers ? 'checked' : ''}></label>
       <label class="toggle-row" for="s-courier"><span><b>التوصيل عن طريق مندوب</b><small class="muted">المندوب يستلم من المحل ويحصّل من العميل</small></span><input type="checkbox" id="s-courier" name="usesCourier" ${u.usesCourier ? 'checked' : ''}></label>`}
     <label class="toggle-row" for="s-later"><span><b>أقبل الدفع الآجل</b><small class="muted">إذا فعّلته يقدر العميل يختار «آجل» عند الطلب منك، ويُسجَّل المبلغ عليه حتى تؤكد السداد</small></span><input type="checkbox" id="s-later" name="allowLater" ${u.allowLater ? 'checked' : ''}></label>
+    ${u.allowLater && canLaterMgmt() ? `<div class="later-mode"><div class="field-label">مين يقدر يختار الآجل؟</div>
+      <label class="radio-row" for="lm-all"><input type="radio" id="lm-all" name="laterMode" value="all" ${u.laterMode !== 'chosen' ? 'checked' : ''}><span><b>كل العملاء إلا اللي أمنعهم</b></span></label>
+      <label class="radio-row" for="lm-chosen"><input type="radio" id="lm-chosen" name="laterMode" value="chosen" ${u.laterMode === 'chosen' ? 'checked' : ''}><span><b>العملاء اللي أختارهم فقط</b></span></label></div>` : ''}
     <div class="field-label">الأحياء اللي تخدمها</div>${distChecks('districts', 's-d', u.districts)}
     <button class="btn dark block">حفظ</button></form>`) +
+  laterCustCard(u) +
   card('شعار المحل', `<div class="logo-row"><div class="logo-prev">${shopLogo(u) ? `<img src="${shopLogo(u)}" alt="شعار المحل">` : 'بدون شعار'}</div>
     <div class="stack" style="gap:8px;flex:1"><p class="muted sm" style="margin:0">صورة اسم المحل أو شعاره، تظهر في أعلى التطبيق لك ولموظفينك. الأفضل صورة مربعة.</p>
     <button type="button" class="btn ${u.logoV ? 'ghost' : 'primary'} block" data-act="pickLogo">${icon('plus', 'sm')} ${u.logoV ? 'تغيير الشعار' : 'ارفع الشعار'}</button>
@@ -2319,6 +2358,9 @@ function sheetHtml() {
     <button class="btn primary block">حفظ التعديل</button></form>` }
   if (s.type === 'resetPin') { const x = (db.users || []).find(y => y.id === s.id); h = `<h2>رمز جديد لـ ${esc(x?.name)}</h2><p class="muted sm">اكتب رمزاً من 4 أرقام وبلّغه لصاحب الحساب. يُفك القفل تلقائياً.</p><form data-form="resetPin" class="stack">
     <label class="fld" for="rp"><span>الرمز الجديد</span><input id="rp" name="pin" type="text" inputmode="numeric" maxlength="4" dir="ltr" required></label><button class="btn primary block">حفظ</button></form>` }
+  if (s.type === 'toCOD') { const o = O(s.id); h = `<h2>تحويل الدفع · طلب #${s.id}</h2><p class="muted sm">يتحوّل الطلب من <b style="color:var(--bad)">آجل</b> إلى <b>الدفع عند الاستلام</b>، ويوصل ${esc(o?.customerName || 'العميل')} تنبيه بالتغيير، ويقدر يلغي الطلب إذا ما ناسبه.</p>
+      ${canLaterMgmt() ? `<label class="toggle-row" for="cod-block" style="margin:4px 0 10px"><span><b>وامنع الآجل عن هذا العميل</b><small class="muted">طلباته الجاية منك تكون بالدفع عند الاستلام فقط، وما يطلع له خيار الآجل</small></span><input type="checkbox" id="cod-block" ${s.block ? 'checked' : ''} data-act="codBlock"></label>` : ''}
+      <button class="btn dark block" data-act="doCOD" data-id="${s.id}">حوّله للدفع عند الاستلام</button><button class="btn ghost block" data-act="close">تراجع</button>`; }
   if (s.type === 'cancel') h = `<h2>إلغاء الطلب #${s.id}</h2><p class="muted sm">وش السبب؟</p><div class="opts">${CANCEL_REASONS.map(r => `<button class="opt ${s.reason === r ? 'on' : ''}" data-act="pickReason" data-r="${r}">${r}</button>`).join('')}</div>
       <button class="btn danger block" data-act="doCancel" ${s.reason ? '' : 'disabled'}>تأكيد الإلغاء</button><button class="btn ghost block" data-act="close">تراجع</button>`;
   if (s.type === 'assign') {
@@ -2365,6 +2407,9 @@ const ACT = {
   retry() { state.boot = 'loading'; render(); boot() },
   changeApi() { state.boot = 'setup'; render() },
   refresh() { run('sync', {}, () => me().status === 'active' ? 'تم اعتماد حسابك' : 'حسابك ما زال بانتظار الاعتماد') },
+  codBlock() { state.sheet.block = !state.sheet.block; render() },
+  doCOD(d) { const blk = !!state.sheet.block; run('toCOD', { id: Number(d.id), block: blk }, blk ? 'تحوّل للدفع عند الاستلام، وانمنع الآجل عن العميل' : 'تحوّل الطلب للدفع عند الاستلام', () => { state.sheet = null }) },
+  laterCust(d) { const ok = !!d.k; run('setLaterCust', { cid: d.id, ok }, ok ? 'صار الآجل مسموحاً لهذا العميل' : 'انمنع الآجل عن هذا العميل') },
   citySel(d) { state.city = d.k; state.cityEd = null; render() },
   cityEdit(d) { state.cityEd = d.kind ? { kind: d.kind, v: d.k } : null; render(); setTimeout(() => { const i = document.querySelector('.crow.edit input'); if (i) { i.focus(); i.select() } }, 0) },
   cityDel(d) {
@@ -2686,7 +2731,7 @@ const FORMS = {
   shop(f) {
     const fd = new FormData(f), ds = fd.getAll('districts'); if (!ds.length) { toast('اختر حياً واحداً على الأقل'); return }
     const cats = fd.getAll('shopCats'); if (!cats.length) { toast('اختر خدمة واحدة على الأقل'); return }
-    run('saveShop', { cats, name: fd.get('name').trim(), hours: fd.get('hours').trim(), districts: ds, visitFee: fd.get('visitFee'), deliveryFee: fd.get('deliveryFee'), minOrder: fd.get('minOrder'), delivers: fd.get('delivers') === 'on', usesCourier: fd.get('usesCourier') === 'on', allowLater: fd.get('allowLater') === 'on' }, 'حُفظت بيانات المحل', () => { state.shopCats = null });
+    run('saveShop', { cats, name: fd.get('name').trim(), hours: fd.get('hours').trim(), districts: ds, visitFee: fd.get('visitFee'), deliveryFee: fd.get('deliveryFee'), minOrder: fd.get('minOrder'), delivers: fd.get('delivers') === 'on', usesCourier: fd.get('usesCourier') === 'on', allowLater: fd.get('allowLater') === 'on', laterMode: fd.get('laterMode') || undefined }, 'حُفظت بيانات المحل', () => { state.shopCats = null });
   },
   item(f) {
     const fd = new FormData(f), name = fd.get('name').trim(), price = fd.get('price'); if (!name || price === '') { toast('اكتب الاسم والسعر'); return }
