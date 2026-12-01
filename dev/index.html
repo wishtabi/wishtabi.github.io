@@ -318,6 +318,12 @@ details.more[open] summary{margin-bottom:12px}
 .lc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
 .lc-name{display:flex;flex-direction:column;min-width:0}
 .lc-row .btn{min-width:96px}
+.item .ithumb{width:56px;height:56px;flex:none;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--bg);padding:0;cursor:zoom-in;margin-inline-end:10px}
+.item .ithumb img{width:100%;height:100%;object-fit:cover;display:block} .item .ithumb.ld{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.5}}
+.img-pick{display:flex;gap:12px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:14px}
+.img-pick img,.img-pick .img-empty{width:92px;height:92px;border-radius:12px;object-fit:cover;flex:none;background:var(--bg);display:grid;place-items:center;color:var(--muted)}
+.img-view{border-radius:16px;overflow:hidden;background:var(--bg)} .img-view img{width:100%;max-height:60vh;object-fit:contain;display:block}
 .stmt-bal{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;font-size:15px}
 .stmt-bal.due{background:rgba(198,40,40,.08);color:var(--bad)} .stmt-bal.ok{background:rgba(46,125,50,.1);color:var(--good,#2e7d32)} .stmt-bal b{font-size:22px}
 .stmt-recv{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px dashed var(--line);border-radius:14px}
@@ -487,8 +493,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.21';
-const NEED_SERVER = '3.9'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.22';
+const NEED_SERVER = '3.10'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1390,6 +1396,36 @@ function logoOf(pid, v, own) {
   }
   return c ? c.src : '';
 }
+/* صور الأصناف: تُجلب عند الحاجة على دفعات، وتُحفظ مؤقتاً في الجهاز */
+const LS_IMG = 'weshtabi_imgs';
+let imgStore = (() => { try { return JSON.parse(lsGet(LS_IMG) || '{}') || {} } catch (e) { return {} } })();
+const imgWant = new Set(), imgBusy = new Set();
+let imgTimer = 0;
+function saveImgStore() {
+  for (let i = 0; i < 40; i++) {
+    try { lsSet(LS_IMG, JSON.stringify(imgStore)); return } catch (e) {
+      const k = Object.keys(imgStore).sort((a, b) => (imgStore[a].t || 0) - (imgStore[b].t || 0));
+      if (!k.length) return; delete imgStore[k[0]];
+    }
+  }
+}
+function itemImg(i) {
+  if (!i || !i.imgV) return '';
+  const c = imgStore[i.id];
+  if (c && String(c.v) === String(i.imgV)) return c.src;
+  if (!imgBusy.has(i.id)) { imgWant.add(i.id); clearTimeout(imgTimer); imgTimer = setTimeout(fetchImgs, 60) }
+  return c ? c.src : '';
+}
+function fetchImgs() {
+  const ids = [...imgWant].slice(0, 30); if (!ids.length) return;
+  ids.forEach(id => { imgWant.delete(id); imgBusy.add(id) });
+  call('itemImgs', { ids }).then(j => {
+    Object.entries(j.imgs || {}).forEach(([id, x]) => { imgStore[id] = { v: x.v, src: x.src, t: Date.now() } });
+    saveImgStore(); render();
+  }).catch(() => { }).finally(() => { setTimeout(() => ids.forEach(id => imgBusy.delete(id)), 15000); if (imgWant.size) fetchImgs() });
+}
+function itemDraft() { const f = $('form[data-form=item]'); if (f && state.sheet) state.sheet.draft = { name: f.name.value, price: f.price.value, sec: f.sec ? f.sec.value : (state.sheet.draft || {}).sec } }
+const thumb = i => { const s = itemImg(i); return i.imgV ? `<button type="button" class="ithumb ${s ? '' : 'ld'}" data-act="viewImg" data-id="${i.id}" aria-label="صورة ${esc(i.name)}">${s ? `<img src="${s}" alt="" loading="lazy">` : ''}</button>` : '' };
 const shopLogo = u => u && u.role === 'provider' ? logoOf(u.id, u.logoV, true) : '';
 const provAv = (p, ic) => { const l = logoOf(p.id, p.logoV); return l ? `<span class="pav lg"><img src="${l}" alt="شعار ${esc(p.name)}"></span>` : `<span class="pav">${icon(ic)}</span>` };
 function verBadge() {
@@ -1474,7 +1510,7 @@ function catPicker(key, sel) {
 function guestView() {
   const g = state.guest, p = g.shop, c = CAT(p.cat), items = g.menu || [];
   const av = g.logo ? `<span class="pav lg"><img src="${g.logo}" alt="شعار ${esc(p.name)}"></span>` : `<span class="pav">${icon(c.icon)}</span>`;
-  const row = i => `<div class="item" data-s="${esc(norm(i.name))}"><span class="nm"><b>${esc(i.name)}</b><span class="muted sm num">${isSvc(p.cat) ? 'يبدأ من ' : ''}${money(i.price)}</span></span><button class="btn ghost sm" data-act="guestOrder">${isSvc(p.cat) ? 'اطلب' : 'أضف'}</button></div>`;
+  const row = i => `<div class="item" data-s="${esc(norm(i.name))}">${thumb(i)}<span class="nm"><b>${esc(i.name)}</b><span class="muted sm num">${isSvc(p.cat) ? 'يبدأ من ' : ''}${money(i.price)}</span></span><button class="btn ghost sm" data-act="guestOrder">${isSvc(p.cat) ? 'اطلب' : 'أضف'}</button></div>`;
   return `${g.preview ? `<div class="preview-note">${icon('eye', 'sm')}<span>هذي صفحة محلك مثل ما يشوفها الزبون لما يمسح الباركود.</span><button class="btn dark sm" data-act="endPreview">رجوع لحسابي</button></div>` : ''}<header class="top"><div class="brand">${LOGO}${verBadge()}</div>${g.preview ? '' : `<button class="who" data-act="guestLogin"><span class="who-txt"><b>دخول</b><small>عندي حساب</small></span></button>`}</header>
   <main class="main stack">
     <section class="card"><div class="phead">${av}<div style="flex:1"><h1>${esc(p.name)}</h1><p class="muted sm">${catNames(p)}${p.hours ? ` · ${esc(p.hours)}` : ''} · <span class="star">${ratingText(p)}</span></p></div></div></section>
@@ -1677,7 +1713,7 @@ function providerView(id) {
   const cart = state.cart && state.cart.pid === id ? state.cart.items : {};
   const ordered = [...items.filter(i => i.available), ...items.filter(i => !i.available)];
   const svc = isSvc(p.cat);
-  const row = i => { const q = cart[i.id] || 0, half = halfOK(i, itemCat(i, p)); return `<div class="item ${i.available ? '' : 'off'}" data-s="${esc(norm(i.name))}"><span class="nm"><b>${esc(i.name)}</b><span class="muted sm num">${svc ? 'يبدأ من ' : ''}${money(i.price)}${half ? ' للكيلو' : ''}</span></span>
+  const row = i => { const q = cart[i.id] || 0, half = halfOK(i, itemCat(i, p)); return `<div class="item ${i.available ? '' : 'off'}" data-s="${esc(norm(i.name))}">${thumb(i)}<span class="nm"><b>${esc(i.name)}</b><span class="muted sm num">${svc ? 'يبدأ من ' : ''}${money(i.price)}${half ? ' للكيلو' : ''}</span></span>
     ${!i.available ? `<span class="tag">${svc ? 'غير متاحة الآن' : 'غير متوفر الآن'}</span>` : q ? `<span class="stepper"><button data-act="qty" data-id="${i.id}" data-d="1" aria-label="زيادة">${icon('plus', 'sm')}</button><b class="num">${fmtQty(q, i, itemCat(i, p))}</b><button data-act="qty" data-id="${i.id}" data-d="-1" aria-label="إنقاص">${icon('minus', 'sm')}</button></span>` : `<button class="add1" data-act="qty" data-id="${i.id}" data-d="1">${svc ? 'اطلب' : 'أضف'}</button>`}</div>` };
   return head + (items.length ? menuBrowser(p, ordered, row, 'cm') : card(svc ? 'الخدمات' : 'القائمة', `<p class="muted">${svc ? 'الفني يجهّز قائمة خدماته الآن. اكتب له المشكلة تحت.' : 'المحل يجهّز قائمته الآن. تقدر تكتب طلبك له نصياً تحت.'}</p>`)) +
     card('', `<details class="more" data-more="${p.id}" ${!items.length || state.moreOpen[p.id] ? 'open' : ''}><summary>${svc ? 'ما لقيت خدمتك؟ اكتب المشكلة للفني' : 'ما لقيت اللي تبيه؟ اكتبه للمحل'}</summary>${composeForm('target')}</details>`);
@@ -1989,7 +2025,7 @@ VIEWS.p_menu = u => {
     <button class="btn ghost block" data-act="sheet" data-type="catalog">${isSvc(u.cat) ? 'أختار الخدمات بنفسي' : 'أختار الأصناف بنفسي'}</button>
     <button class="btn ghost block" data-act="sheet" data-type="item">${isSvc(u.cat) ? 'أضيف خدمة خاصة' : 'أضيف صنف خاص'}</button></div></section>`;
   const off = items.filter(i => !i.available).length;
-  const row = i => `<div class="item ${i.available ? '' : 'off'}" data-s="${esc(norm(i.name + ' ' + itemTrName(i)))}"><span class="nm"><b>${itemLabel(i)}</b><span class="muted sm num">${isSvc(u.cat) ? 'يبدأ من ' : ''}${money(i.price)}${i.available ? '' : ' · غير متوفر'}</span></span>
+  const row = i => `<div class="item ${i.available ? '' : 'off'}" data-s="${esc(norm(i.name + ' ' + itemTrName(i)))}">${thumb(i)}<span class="nm"><b>${itemLabel(i)}</b><span class="muted sm num">${isSvc(u.cat) ? 'يبدأ من ' : ''}${money(i.price)}${i.available ? '' : ' · غير متوفر'}</span></span>
     <span class="iact"><button class="switch ${i.available ? 'on' : ''}" data-act="toggleItem" data-id="${i.id}" role="switch" aria-checked="${i.available}" aria-label="متوفر: ${esc(i.name)}"></button>
     ${st ? '' : `<button class="iconbtn light" data-act="sheet" data-type="item" data-id="${i.id}" aria-label="تعديل ${esc(i.name)}">${icon('edit', 'sm')}</button>`}</span></div>`;
   if (st) return `<p class="muted sm">${items.length} ${unitWord(u.cat)}${off ? ` · ${off} غير متوفر الآن` : ''}. غيّر التوفّر من المفتاح، والأسعار والإضافة عند صاحب المحل.</p>${menuBrowser(u, items, row, 'pm')}`;
@@ -2530,6 +2566,7 @@ function sheetHtml() {
   if (s.type === 'resetPin') { const x = (db.users || []).find(y => y.id === s.id); h = `<h2>رمز جديد لـ ${esc(x?.name)}</h2><p class="muted sm">اكتب رمزاً من 4 أرقام وبلّغه لصاحب الحساب. يُفك القفل تلقائياً.</p><form data-form="resetPin" class="stack">
     <label class="fld" for="rp"><span>الرمز الجديد</span><input id="rp" name="pin" type="text" inputmode="numeric" maxlength="4" dir="ltr" required></label><button class="btn primary block">حفظ</button></form>` }
   if (s.type === 'ledger') h = ledgerSheet();
+  if (s.type === 'img') h = `<div class="img-view"><img src="${s.src}" alt="${esc(s.name)}"></div><h2 style="margin:10px 0 0">${esc(s.name)}</h2><p class="num" style="margin:0">${money(s.price)}</p><button class="btn ghost block" data-act="close">إغلاق</button>`;
   if (s.type === 'stmt') h = stmtSheet(s);
   if (s.type === 'toCOD') { const o = O(s.id); h = `<h2>تحويل الدفع · طلب #${s.id}</h2><p class="muted sm">يتحوّل الطلب من <b style="color:var(--bad)">آجل</b> إلى <b>الدفع عند الاستلام</b>، ويوصل ${esc(o?.customerName || 'العميل')} تنبيه بالتغيير، ويقدر يلغي الطلب إذا ما ناسبه.</p>
       ${canLaterMgmt() ? `<label class="toggle-row" for="cod-block" style="margin:4px 0 10px"><span><b>وامنع الآجل عن هذا العميل</b><small class="muted">طلباته الجاية منك تكون بالدفع عند الاستلام فقط، وما يطلع له خيار الآجل</small></span><input type="checkbox" id="cod-block" ${s.block ? 'checked' : ''} data-act="codBlock"></label>` : ''}
@@ -2542,7 +2579,7 @@ function sheetHtml() {
       <div class="plist">${ps.map(p => `<button class="pitem" data-act="doAssign" data-p="${p.id}"><span class="who-av">${esc(p.name[0])}</span><span class="pi-txt"><b>${esc(p.name)}</b><small class="muted">${ratingText(p)}</small></span></button>`).join('') || empty('ما فيه مقدمو خدمة في هذا الحي.')}</div>`;
   }
   if (s.type === 'item') {
-    const cat = catalogFor(u), it = s.id ? (db.menu || []).find(m => m.id === s.id) : { name: '', price: '', sec: 'other' };
+    const cat = catalogFor(u), it0 = s.id ? (db.menu || []).find(m => m.id === s.id) : { name: '', price: '', sec: 'other' }, it = s.draft ? { ...it0, ...s.draft } : it0;
     const sv = isSvc(u.cat), w = sv ? 'خدمة' : 'صنف';
     const EX = { grocery: 'عسل سدر 500 جم', veg: 'مانجو هندي 1 كجم', bakery: 'كيكة شوكولاتة كبيرة', laundry: 'غسيل وكي ثوب', tailor: 'تفصيل ثوب صيفي', plumbing: 'تركيب سخان 50 لتر', electric: 'تركيب ثريا', ac: 'غسيل مكيف شباك', paint: 'دهان غرفة 4×4', tiles: 'تركيب بلاط متر مربع' };
     const ex = catsOf(u).map(k => EX[k]).filter(Boolean).slice(0, 2).join('، أو ');
@@ -2551,6 +2588,8 @@ function sheetHtml() {
       <div class="${cat ? 'row2' : ''}"><label class="fld" for="it-price"><span>${sv ? 'السعر يبدأ من (ر.س)' : 'السعر (ر.س)'}</span><input id="it-price" name="price" type="number" min="0" step="0.25" value="${it?.price}" required inputmode="decimal"></label>
       ${cat ? `<label class="fld" for="it-sec"><span>القسم</span><select id="it-sec" name="sec">${[...cat.sections, { id: 'other', name: sv ? 'خدمات أخرى' : 'أصناف أخرى' }].map(x => `<option value="${x.id}" ${it?.sec === x.id ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>` : ''}</div>
       ${it?.cid && cat && cat.items.find(c => c.id === it.cid) ? `<p class="muted xs">السعر المقترح في القائمة الجاهزة: ${money(cat.items.find(c => c.id === it.cid)?.price)}</p>` : ''}
+      ${(() => { const src = s.newImg != null ? s.newImg : it?.imgV ? itemImg(it) : ''; return `<div class="field-label">صورة ال${w} <span class="muted xs">(اختيارية)</span></div>
+      <div class="img-pick">${src ? `<img src="${src}" alt="">` : `<span class="img-empty">${icon('camera')}</span>`}<div class="stack" style="gap:6px;flex:1"><button type="button" class="btn ghost sm" data-act="pickItemImg">${icon('camera', 'sm')} ${src ? 'تغيير الصورة' : 'أضف صورة'}</button>${src ? `<button type="button" class="btn ghost sm" data-act="clearItemImg">${icon('trash', 'sm')} إزالة الصورة</button>` : ''}<span class="muted xs">صورة واضحة للصنف تساعد الزبون يختار.</span></div></div>` })()}
       <button class="btn primary block">حفظ</button>${s.id ? `<button type="button" class="btn danger block" data-act="delItem">${icon('trash', 'sm')} حذف ال${w} من قائمتي</button>` : ''}</form>`;
   }
   if (s.type === 'catalog') {
@@ -2674,6 +2713,17 @@ const ACT = {
     const u = me(); state.sheet = { type: 'qr' }; state.qr = null; render();
     try { state.qr = await makeQrCard(u); } catch (e) { state.qr = { err: 'تعذّر إنشاء الباركود. تأكد من الاتصال بالإنترنت وحاول مرة ثانية' } }
     if (state.sheet && state.sheet.type === 'qr') render();
+  },
+  pickItemImg() {
+    pickFile(async f => {
+      try { const u = await shrinkImage(f, 640, 45000); if (state.sheet && state.sheet.type === 'item') { itemDraft(); state.sheet.newImg = u; render() } }
+      catch (e) { toast('ما قدرنا نقرأ الصورة. جرّب صورة ثانية') }
+    });
+  },
+  clearItemImg() { if (state.sheet) { itemDraft(); state.sheet.newImg = ''; render() } },
+  viewImg(d) {
+    const i = [...(db.menu || []), ...Object.values(state.menus || {}).flat(), ...((state.guest && state.guest.menu) || [])].find(x => x && x.id === d.id), src = i && itemImg(i);
+    if (!src) return; state.sheet = { type: 'img', src, name: i.name, price: i.price }; render();
   },
   delLogo() { if (!confirm('حذف شعار المحل؟')) return; run('setLogo', { logo: '' }, 'تم حذف الشعار', () => { delete logoStore[me().id]; try { lsSet(LS_LOGO, JSON.stringify(logoStore)) } catch (e) { } }) },
   staffPerm(d) { run('staffStatus', { userId: d.id, perm: d.k }, d.k ? 'صار مدير محل' : 'رجع موظفاً') },
@@ -2937,7 +2987,12 @@ const FORMS = {
   },
   item(f) {
     const fd = new FormData(f), name = fd.get('name').trim(), price = fd.get('price'); if (!name || price === '') { toast('اكتب الاسم والسعر'); return }
-    run('saveItem', { itemId: state.sheet.id || '', name, price, sec: fd.get('sec') || '' }, 'حُفظ الصنف', () => { state.sheet = null });
+    const img = state.sheet.newImg;
+    run('saveItem', { itemId: state.sheet.id || '', name, price, sec: fd.get('sec') || '' }, img == null ? 'حُفظ الصنف' : null, async r => {
+      state.sheet = null;
+      if (img == null) return;
+      try { const j = await call('setItemImg', { itemId: r.itemId, img }); if (img) { imgStore[r.itemId] = { v: j.imgV, src: img, t: Date.now() }; saveImgStore() } else delete imgStore[r.itemId]; toast(img ? 'حُفظ الصنف مع الصورة' : 'حُفظ الصنف وأُزيلت الصورة'); render() } catch (e) { toast('حُفظ الصنف، لكن الصورة ما انحفظت: ' + e.message) }
+    });
   },
   editText(f) { const id = state.sheet.id; run('editOrder', { id, text: (new FormData(f).get('text') || '').trim() }, 'تم حفظ التعديل', () => { state.sheet = null }) },
   clean(f) {
