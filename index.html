@@ -506,7 +506,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.25';
+const APP_VERSION = '3.26';
 const NEED_SERVER = '3.10'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -1127,6 +1127,9 @@ const ST = {
   cancelled: { l: 'ملغى', t: 'bad' }, rejected: { l: 'مرفوض', t: 'bad' }
 };
 const ACTIVE = ['new', 'accepted', 'in_progress', 'with_courier'];
+/* «الحالية» عند العميل: الجارية + المسلّمة حديثاً (آخر 3 أيام) بانتظار تقييمه. المرحّلة من الدفتر ما تدخل */
+const isImported = o => (o.events || []).some(e => /^سُجّل من دفتر/.test(e.text || ''));
+const awaitRate = o => o.status === 'delivered' && !isImported(o) && Date.now() - (o.deliveredAt || o.createdAt) < 3 * 864e5;
 const WHENS = ['أقرب وقت', 'اليوم مساءً', 'غداً صباحاً', 'غداً مساءً', 'أتفق مع مقدم الخدمة'];
 const QWHENS = ['خلال ساعة', 'اليوم مساءً', 'غداً صباحاً', 'غداً مساءً', 'بعد غد'];
 const CANCEL_REASONS = ['تأخر الرد', 'غيّرت رأيي', 'وجدت بديلاً', 'طلبت بالخطأ', 'سبب آخر'];
@@ -1356,7 +1359,7 @@ const quotedByMe = o => o.quotes.some(q => q.pid === me().id);
 function badge(k) {
   const u = me(), os = db.orders;
   switch (k) {
-    case 'orders': return os.filter(o => o.customerId === u.id && ((o.status === 'new' && o.type === 'text' && o.quoteCount) || o.status === 'delivered')).length;
+    case 'orders': return os.filter(o => o.customerId === u.id && ((o.status === 'new' && o.type === 'text' && o.quoteCount) || awaitRate(o))).length;
     case 'p_orders': return os.filter(o => (provTargeted(o) || provOpen(o)) && !quotedByMe(o)).length;
     case 'c_tasks': return os.filter(availTask).length;
     case 'c_mine': return os.filter(o => o.courierId === u.id && ['in_progress', 'with_courier'].includes(o.status)).length;
@@ -1768,7 +1771,7 @@ function promoCard(u) {
 }
 VIEWS.home = u => {
   const hr = new Date().getHours(), greet = hr < 12 ? 'صباح الخير' : 'مساء الخير', d = u.address?.district || '';
-  const active = db.orders.filter(o => o.customerId === u.id && (ACTIVE.includes(o.status) || o.status === 'delivered')).sort(byNew);
+  const active = db.orders.filter(o => o.customerId === u.id && (ACTIVE.includes(o.status) || awaitRate(o))).sort(byNew);
   const favs = favProviders(), provs = providersIn(d).sort((a, b) => (isFav(b.id) - isFav(a.id)) || (avg(b) - avg(a)));
   return `<section class="hello"><h1>${greet} يا ${esc(u.name)}</h1><p class="muted sm">${icon('pin', 'xs')} ${d ? `حي ${esc(d)}` : 'أكمل عنوانك من حسابي'}</p></section>
   ${defAddr() && !hasLoc(defAddr()) ? `<section class="card"><div class="loc-row"><span class="pav">${icon('pin')}</span><span style="flex:1"><b>حدد موقع ${esc(defAddr().label)} على الخريطة</b><br><span class="muted sm">عشان يوصلك المندوب والفني بدون اتصالات.</span></span></div><button class="btn primary block" data-act="sheet" data-type="addr" data-id="${defAddr().id}">${icon('pin', 'sm')} حدد الموقع</button></section>` : ''}
@@ -1788,7 +1791,7 @@ VIEWS.favs = u => {
 };
 VIEWS.orders = u => {
   const mine = db.orders.filter(o => o.customerId === u.id).sort(byNew);
-  const cur = mine.filter(o => ACTIVE.includes(o.status) || o.status === 'delivered'), past = mine.filter(o => !cur.includes(o));
+  const cur = mine.filter(o => ACTIVE.includes(o.status) || awaitRate(o)), past = mine.filter(o => !cur.includes(o));
   const due = mine.filter(o => dueLeft(o) > 0), dueSum = due.reduce((s, o) => s + dueLeft(o), 0);
   return (due.length ? `<div class="duebox"><h3>${icon('wallet', 'sm')} عليك مبالغ آجلة: <span class="num">${money(dueSum)}</span></h3><div class="lines">${groupBy(due, o => o.providerId).map(([pid, a]) => `<button class="line" data-act="stmt" data-cid="${u.id}" data-pid="${pid}"><span>${esc(a[0].providerName)} <span class="muted">(${plural(a.length, 'طلب', 'طلبان', 'طلبات')})</span></span><b class="num">${money(a.reduce((s, o) => s + dueLeft(o), 0))} ›</b></button>`).join('')}</div><p class="xs" style="margin:8px 0 0">اضغط على المحل تشوف كشف حسابك ودفعاتك.</p></div>` : '') +
     seg('orders', [['current', 'الحالية', cur.length], ['past', 'السابقة', 0]]) + (state.sub.orders === 'current' ? listOr(cur, 'ما عندك طلبات جارية. اكتب "وش تبي" في الرئيسية وأرسل طلبك.') : groupedOrders(past, o => o.providerId || 'none', o => o.providerName || 'طلبات لم يقبلها أحد', 'ما فيه طلبات في هذه الفترة.'));
