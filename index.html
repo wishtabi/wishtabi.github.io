@@ -481,7 +481,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.17';
+const APP_VERSION = '3.18';
 const NEED_SERVER = '3.8'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -2285,6 +2285,7 @@ function ledgerSheet() {
     ${P.bad.length ? `<div class="note bad"><span>سطور ما انقرت، صححها: ${P.bad.map(esc).join(' · ')}</span></div>` : ''}
     ${P.entries.length ? `<div class="led-sum"><b>${plural(P.entries.length, 'عملية واحدة', 'عمليتان', 'عمليات')}</b> في <b>${plural(days.length, 'يوم واحد', 'يومين', 'أيام')}</b> · المجموع <b>${money(total)}</b></div>
       <div class="led-wrap"><table class="led-t"><thead><tr><th>اليوم</th><th>المبالغ</th><th>مجموع اليوم</th></tr></thead><tbody>${byDay}</tbody></table></div>` : ''}
+    ${(() => { const why = !L.cid ? 'اختر العميل من فوق' : !L.pid ? 'اختر المحل من فوق' : !P.entries.length ? 'اكتب السطور واضغط «حدّث المعاينة»' : P.bad.length ? 'صحّح السطور اللي ما انقرت' : ''; return why ? `<p class="muted sm center-t" style="margin:0">⚠️ ${why}</p>` : '' })()}
     <button class="btn primary block" data-act="ledSave" ${P.entries.length && L.cid && L.pid && !P.bad.length ? '' : 'disabled'}>سجّل${P.entries.length ? ' ' + plural(P.entries.length, 'عملية واحدة', 'عمليتين', 'عمليات') + ' بمجموع ' + money(total) : ' العمليات'}</button>
     <button class="btn ghost block" data-act="close">إلغاء</button>`;
 }
@@ -2470,7 +2471,7 @@ const ACT = {
     const c = (db.users || []).find(u => u.id === L.cid), p = (db.users || []).find(u => u.id === L.pid);
     if (!confirm(`تسجيل ${plural(P.entries.length, 'عملية واحدة', 'عمليتين', 'عمليات')} على ${c?.name} من ${p?.name}${L.later ? ' (آجل)' : ''}؟`)) return;
     run('importLedger', { customerId: L.cid, providerId: L.pid, title: L.title, pay: L.later ? 'later' : 'now', entries: P.entries.map(e => ({ date: e.date, amount: e.amount })) },
-      r => `تم تسجيل ${plural(r.count, 'عملية واحدة', 'عمليتين', 'عمليات')} بمجموع ${money(r.total)}`, () => { state.sheet = null; state.led = null });
+      r => `تم تسجيل ${plural(r.count, 'عملية واحدة', 'عمليتين', 'عمليات')} بمجموع ${money(r.total)}`, () => { state.sheet = null; state.led.text = '' });
   },
   codBlock() { state.sheet.block = !state.sheet.block; render() },
   doCOD(d) { const blk = !!state.sheet.block; run('toCOD', { id: Number(d.id), block: blk }, blk ? 'تحوّل للدفع عند الاستلام، وانمنع الآجل عن العميل' : 'تحوّل الطلب للدفع عند الاستلام', () => { state.sheet = null }) },
