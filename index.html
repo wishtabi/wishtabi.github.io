@@ -324,6 +324,19 @@ details.more[open] summary{margin-bottom:12px}
 .img-pick{display:flex;gap:12px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:14px}
 .img-pick img,.img-pick .img-empty{width:92px;height:92px;border-radius:12px;object-fit:cover;flex:none;background:var(--bg);display:grid;place-items:center;color:var(--muted)}
 .img-view{border-radius:16px;overflow:hidden;background:var(--bg)} .img-view img{width:100%;max-height:60vh;object-fit:contain;display:block}
+.cal-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:600 16px var(--font);cursor:pointer;text-align:start}
+.cal-btn:focus-visible{outline:2px solid #EB8420}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px} .cal-head b{font-size:17px} .cal-head .iconbtn{font-size:22px;width:44px;height:44px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px;direction:rtl}
+.cal-grid .wd{font-size:11px;color:var(--muted);text-align:center;padding:4px 0}
+.cal-grid button{aspect-ratio:1;border:0;border-radius:12px;background:var(--bg);color:var(--ink);font:600 15px var(--font);cursor:pointer}
+.cal-grid button.today{box-shadow:inset 0 0 0 2px #EB8420} .cal-grid button.sel{background:#1D2A4D;color:#fff}
+.help-fab{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));inset-inline-start:max(14px,calc(50% - 226px));z-index:21;width:52px;height:52px;border-radius:50%;border:0;background:#EB8420;color:#fff;font:700 26px/1 var(--font);box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer}
+.help-fab:focus-visible{outline:3px solid #1D2A4D;outline-offset:2px}
+.help-langs{display:flex;gap:6px;flex-wrap:wrap} .help-langs button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px/1 var(--font);cursor:pointer} .help-langs button.on{background:#1D2A4D;color:#fff;border-color:#1D2A4D}
+.help-list{display:flex;flex-direction:column;gap:8px} .help-q{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:600 15px/1.4 var(--font);text-align:start;cursor:pointer} .help-q:hover{border-color:#EB8420}
+.help-steps{margin:0 0 14px;padding-inline-start:22px;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.6} .help-steps li::marker{color:#EB8420;font-weight:700}
+.help-back{margin-top:10px}
 .stmt-bal{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;font-size:15px}
 .stmt-bal.due{background:rgba(198,40,40,.08);color:var(--bad)} .stmt-bal.ok{background:rgba(46,125,50,.1);color:var(--good,#2e7d32)} .stmt-bal b{font-size:22px}
 .stmt-recv{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px dashed var(--line);border-radius:14px}
@@ -493,7 +506,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.22';
+const APP_VERSION = '3.25';
 const NEED_SERVER = '3.10'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -539,6 +552,7 @@ const IC={
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   camera:'<path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/>',
   chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   star:'<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/>',
   swap:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
   send:'<path d="M3 12l18-8-6 18-3-7z"/>',
@@ -1438,8 +1452,119 @@ function header(u, top) {
   return `<header class="top">${start}${EXT.head(u, top)}<button class="who" data-act="sheet" data-type="me" aria-label="حسابي">${shopLogo(u) ? `<span class="who-av img"><img src="${shopLogo(u)}" alt="شعار ${esc(u.name)}"></span>` : `<span class="who-av">${esc(((u.staff ? u.staff.name : u.name) || '؟').trim()[0])}</span>`}<span class="who-txt"><b>${esc(u.staff ? u.staff.name : u.name)}</b><small>${u.staff ? `${u.staff.manager ? 'مدير' : 'موظف'} · ${esc(u.name)}` : ROLE[u.role]}</small></span></button></header>`;
 }
 function titleOf(t) { switch (t.v) { case 'provider': return P(t.id)?.name || ''; case 'category': return CAT(t.id).name; case 'checkout': return 'تأكيد الطلب'; case 'order': return `طلب #${t.id}` } return '' }
+/* ============================================================
+   المساعد: أسئلة جاهزة حسب نوع المستخدم، بأربع لغات
+   go: وين يوديه زر «وديني هناك»
+   ============================================================ */
+const HELP_LANGS = [['ar', 'عربي'], ['en', 'English'], ['ur', 'اردو'], ['hi', 'हिन्दी']];
+const HELP_UI = {
+  ar: { title: 'كيف نقدر نساعدك؟', sub: 'اختر سؤالك', go: 'وديني هناك', back: 'الأسئلة', more: 'ما لقيت جوابك؟ اكتب لإدارة المنصة أو اسأل المحل في محادثة الطلب.', search: 'ابحث في الأسئلة…' },
+  en: { title: 'How can we help?', sub: 'Pick your question', go: 'Take me there', back: 'Questions', more: 'Didn\'t find your answer? Contact the platform admin, or ask in the order chat.', search: 'Search questions…' },
+  ur: { title: 'ہم کیسے مدد کریں؟', sub: 'اپنا سوال چنیں', go: 'وہاں لے چلیں', back: 'سوالات', more: 'جواب نہیں ملا؟ پلیٹ فارم انتظامیہ سے رابطہ کریں یا آرڈر کی چیٹ میں پوچھیں۔', search: 'سوال تلاش کریں…' },
+  hi: { title: 'हम कैसे मदद करें?', sub: 'अपना सवाल चुनें', go: 'वहाँ ले चलें', back: 'सवाल', more: 'जवाब नहीं मिला? प्लेटफ़ॉर्म एडमिन से संपर्क करें या ऑर्डर चैट में पूछें।', search: 'सवाल खोजें…' }
+};
+const HELP = {
+  provider: [
+    { id: 'p1', go: { tab: 'p_orders' },
+      ar: ['كيف أستقبل طلب وأقبله؟', ['الطلب الجديد يوصلك في «الطلبات» ومعه صوت تنبيه.', 'افتح الطلب وشوف الأصناف والعنوان وطريقة الدفع.', 'اضغط «اقبل الطلب»، أو «أعتذر عن الطلب» إذا ما تقدر.', 'طلبات الحي العامة: اكتب سعرك في «أرسل عرض سعر» وانتظر العميل يختار.']],
+      en: ['How do I receive and accept an order?', ['New orders arrive in «الطلبات» (Orders) with a sound alert.', 'Open the order to see the items, address and payment method.', 'Tap «اقبل الطلب» (Accept), or «أعتذر عن الطلب» (Decline) if you can\'t.', 'Open neighborhood orders: enter your price in «أرسل عرض سعر» (Send quote) and wait for the customer.']],
+      ur: ['آرڈر کیسے وصول اور قبول کروں؟', ['نیا آرڈر «الطلبات» میں آواز کے ساتھ آتا ہے۔', 'آرڈر کھولیں، چیزیں، پتہ اور ادائیگی کا طریقہ دیکھیں۔', '«اقبل الطلب» (قبول) دبائیں، یا نہ کر سکیں تو «أعتذر عن الطلب»۔', 'محلے کے عام آرڈر: «أرسل عرض سعر» میں اپنی قیمت لکھیں اور گاہک کا انتظار کریں۔']],
+      hi: ['ऑर्डर कैसे लें और स्वीकार करें?', ['नया ऑर्डर «الطلبات» में आवाज़ के साथ आता है।', 'ऑर्डर खोलें, सामान, पता और भुगतान का तरीक़ा देखें।', '«اقبل الطلب» (स्वीकार) दबाएँ, या न कर सकें तो «أعتذر عن الطلب»।', 'मोहल्ले के आम ऑर्डर: «أرسل عرض سعر» में अपनी क़ीमत लिखें और ग्राहक का इंतज़ार करें।']] },
+    { id: 'p2', go: { tab: 'p_orders' },
+      ar: ['كيف أجهّز الطلب وأسلّمه؟', ['بعد القبول اضغط «ابدأ تجهيز الطلب» أو «ابدأ التنفيذ».', 'لما يستلم العميل اضغط «تم التسليم».', 'إذا كان الدفع آجل، ينسجل المبلغ على حساب العميل تلقائياً.', 'تقدر تكلّم العميل من محادثة الطلب في أي وقت.']],
+      en: ['How do I prepare and deliver an order?', ['After accepting, tap «ابدأ تجهيز الطلب» (Start preparing).', 'When the customer receives it, tap «تم التسليم» (Delivered).', 'If payment is deferred (آجل), it is added to the customer\'s account automatically.', 'You can message the customer in the order chat any time.']],
+      ur: ['آرڈر کیسے تیار کر کے دوں؟', ['قبول کرنے کے بعد «ابدأ تجهيز الطلب» دبائیں۔', 'گاہک کو ملنے پر «تم التسليم» دبائیں۔', 'اگر ادھار (آجل) ہے تو رقم خود گاہک کے کھاتے میں لگ جاتی ہے۔', 'آرڈر کی چیٹ میں کسی بھی وقت گاہک سے بات کریں۔']],
+      hi: ['ऑर्डर कैसे तैयार करके दूँ?', ['स्वीकार करने के बाद «ابدأ تجهيز الطلب» दबाएँ।', 'ग्राहक को मिलने पर «تم التسليم» दबाएँ।', 'अगर उधार (آجل) है तो रक़म अपने-आप ग्राहक के खाते में लग जाती है।', 'ऑर्डर चैट में कभी भी ग्राहक से बात करें।']] },
+    { id: 'p3', go: { tab: 'p_menu' },
+      ar: ['كيف أضيف صنف بصورة؟', ['افتح «القائمة».', 'اضغط «صنف خاص»، أو «من القائمة الجاهزة» وعدّل السعر.', 'اكتب الاسم والسعر، واضغط «أضف صورة» وصوّر الصنف.', 'اضغط «حفظ». ولو خلص الصنف، أطفِ المفتاح اللي جنبه بدل ما تحذفه.']],
+      en: ['How do I add an item with a photo?', ['Open «القائمة» (Menu).', 'Tap «صنف خاص» (Custom item), or pick from the ready list and edit the price.', 'Enter the name and price, then tap «أضف صورة» (Add photo).', 'Tap «حفظ» (Save). If an item runs out, switch it off instead of deleting it.']],
+      ur: ['تصویر کے ساتھ چیز کیسے شامل کروں؟', ['«القائمة» (مینو) کھولیں۔', '«صنف خاص» دبائیں، یا تیار فہرست سے چن کر قیمت بدلیں۔', 'نام اور قیمت لکھیں، پھر «أضف صورة» دبا کر تصویر لیں۔', '«حفظ» دبائیں۔ چیز ختم ہو تو حذف کرنے کے بجائے ساتھ والا بٹن بند کریں۔']],
+      hi: ['फ़ोटो के साथ सामान कैसे जोड़ूँ?', ['«القائمة» (मेन्यू) खोलें।', '«صنف خاص» दबाएँ, या तैयार लिस्ट से चुनकर क़ीमत बदलें।', 'नाम और क़ीमत लिखें, फिर «أضف صورة» दबाकर फ़ोटो लें।', '«حفظ» दबाएँ। सामान ख़त्म हो तो डिलीट करने के बजाय साथ वाला बटन बंद करें।']] },
+    { id: 'p4', go: { tab: 'p_income' },
+      ar: ['كيف أستلم دفعة من حساب آجل؟', ['افتح «الدخل».', 'في «مبالغ آجلة على العملاء» اضغط اسم العميل.', 'اكتب المبلغ واختر طريقة الدفع، واضغط «استلام دفعة»، أو «سدّد الكل».', 'اضغط «أرسل إيصال الدفعة للعميل» ويوصله بالواتساب.']],
+      en: ['How do I receive a payment on a deferred account?', ['Open «الدخل» (Income).', 'Under deferred amounts, tap the customer\'s name.', 'Enter the amount, pick the payment method, then tap «استلام دفعة» (Receive) or «سدّد الكل» (Pay all).', 'Tap «أرسل إيصال الدفعة للعميل» to send the receipt by WhatsApp.']],
+      ur: ['ادھار کھاتے سے رقم کیسے وصول کروں؟', ['«الدخل» (آمدنی) کھولیں۔', 'ادھار والی فہرست میں گاہک کے نام پر دبائیں۔', 'رقم لکھیں، ادائیگی کا طریقہ چنیں، پھر «استلام دفعة» یا «سدّد الكل» دبائیں۔', '«أرسل إيصال الدفعة للعميل» دبا کر رسید واٹس ایپ پر بھیجیں۔']],
+      hi: ['उधार खाते से भुगतान कैसे लूँ?', ['«الدخل» (आमदनी) खोलें।', 'उधार वाली लिस्ट में ग्राहक के नाम पर दबाएँ।', 'रक़म लिखें, भुगतान का तरीक़ा चुनें, फिर «استلام دفعة» या «سدّد الكل» दबाएँ।', '«أرسل إيصال الدفعة للعميل» दबाकर रसीद व्हाट्सऐप पर भेजें।']] },
+    { id: 'p5', go: { tab: 'p_shop' },
+      ar: ['كيف أتحكم في الآجل لكل عميل؟', ['افتح «المحل» وفعّل «أقبل الدفع الآجل».', 'اختر: كل العملاء إلا اللي أمنعهم، أو بس اللي أختارهم.', 'من بطاقة «الآجل للعملاء» اسمح أو امنع أي عميل.', 'وتقدر تحوّل أي طلب آجل للدفع عند الاستلام قبل ما تبدأ فيه.']],
+      en: ['How do I control deferred payment per customer?', ['Open «المحل» (Shop) and turn on deferred payment.', 'Choose: all customers except blocked ones, or only customers you pick.', 'In the deferred customers card, allow or block anyone.', 'You can switch a deferred order to cash on delivery before starting it.']],
+      ur: ['ہر گاہک کا ادھار کیسے کنٹرول کروں؟', ['«المحل» (دکان) کھولیں اور «أقبل الدفع الآجل» چالو کریں۔', 'چنیں: سب گاہک سوائے روکے ہوئے، یا صرف وہ جنہیں آپ چنیں۔', '«الآجل للعملاء» میں کسی کو اجازت دیں یا روکیں۔', 'شروع کرنے سے پہلے ادھار آرڈر کو نقد ادائیگی میں بدل سکتے ہیں۔']],
+      hi: ['हर ग्राहक का उधार कैसे कंट्रोल करूँ?', ['«المحل» (दुकान) खोलें और «أقبل الدفع الآجل» चालू करें।', 'चुनें: सब ग्राहक सिवाय रोके हुए, या सिर्फ़ जिन्हें आप चुनें।', '«الآجل للعملاء» में किसी को इजाज़त दें या रोकें।', 'शुरू करने से पहले उधार ऑर्डर को नक़द भुगतान में बदल सकते हैं।']] },
+    { id: 'p6', go: { act: 'showQr' },
+      ar: ['كيف أجيب زبائن بالباركود؟', ['اضغط زر «باركود» فوق.', 'اطبعه وعلّقه عند الكاشير، أو أرسله لزبائنك بالواتساب.', 'أي زبون يسجّل منه، ينضاف محلك لمفضلته على طول.']],
+      en: ['How do I get customers with my QR code?', ['Tap the «باركود» (QR) button at the top.', 'Print it at the counter, or send it to your customers by WhatsApp.', 'Anyone who signs up from it gets your shop in their favorites.']],
+      ur: ['QR کوڈ سے گاہک کیسے لاؤں؟', ['اوپر «باركود» بٹن دبائیں۔', 'اسے پرنٹ کر کے کاؤنٹر پر لگائیں، یا واٹس ایپ پر گاہکوں کو بھیجیں۔', 'جو گاہک اس سے رجسٹر ہو، آپ کی دکان اس کی پسندیدہ میں آ جاتی ہے۔']],
+      hi: ['QR कोड से ग्राहक कैसे लाऊँ?', ['ऊपर «باركود» बटन दबाएँ।', 'इसे प्रिंट करके काउंटर पर लगाएँ, या व्हाट्सऐप पर ग्राहकों को भेजें।', 'जो ग्राहक इससे रजिस्टर करे, आपकी दुकान उसकी पसंदीदा में आ जाती है।']] },
+    { id: 'p7', go: { sheet: 'me' },
+      ar: ['كيف أفعّل الصوت وأختار لغتي؟', ['اضغط على اسمك فوق.', 'في «التنبيهات» فعّل الصوت، واضغط «جرّب الصوت».', 'في «لغة الترجمة» اختر لغتك، وتوصلك الطلبات مترجمة.', 'خلّ التطبيق مفتوح وقت الدوام عشان توصلك التنبيهات.']],
+      en: ['How do I turn on sound and choose my language?', ['Tap your name at the top.', 'Under alerts, turn sound on and tap «جرّب الصوت» (Test sound).', 'Under translation language, pick yours; orders will be translated for you.', 'Keep the app open during work hours to get alerts.']],
+      ur: ['آواز کیسے چالو کروں اور زبان کیسے چنوں؟', ['اوپر اپنے نام پر دبائیں۔', '«التنبيهات» میں آواز چالو کریں اور «جرّب الصوت» دبائیں۔', '«لغة الترجمة» میں اپنی زبان چنیں، آرڈر ترجمہ ہو کر آئیں گے۔', 'کام کے وقت ایپ کھلی رکھیں تاکہ اطلاع ملے۔']],
+      hi: ['आवाज़ कैसे चालू करूँ और भाषा कैसे चुनूँ?', ['ऊपर अपने नाम पर दबाएँ।', '«التنبيهات» में आवाज़ चालू करें और «جرّب الصوت» दबाएँ।', '«لغة الترجمة» में अपनी भाषा चुनें, ऑर्डर ट्रांसलेट होकर आएँगे।', 'काम के समय ऐप खुला रखें ताकि सूचना मिले।']] },
+    { id: 'p8', go: { tab: 'p_shop' },
+      ar: ['كيف أضيف موظف للمحل؟', ['افتح «المحل» وانزل لبطاقة «الموظفون».', 'اضغط «أضف موظف» واكتب اسمه وجواله ورمز سري.', 'الموظف يدخل برقمه، ويستقبل الطلبات باسم المحل.', 'تقدر تخليه «مدير محل» عشان يعدّل الأسعار والقائمة.']],
+      en: ['How do I add a staff member?', ['Open «المحل» (Shop) and scroll to the staff card.', 'Tap «أضف موظف» (Add staff) and enter name, mobile and PIN.', 'Staff log in with their own number and handle orders for the shop.', 'Make them a shop manager to let them edit prices and the menu.']],
+      ur: ['دکان میں ملازم کیسے شامل کروں؟', ['«المحل» کھولیں اور «الموظفون» تک جائیں۔', '«أضف موظف» دبائیں، نام، موبائل اور پن لکھیں۔', 'ملازم اپنے نمبر سے داخل ہو کر دکان کے آرڈر لیتا ہے۔', 'اسے «مدير محل» بنائیں تو قیمتیں اور مینو بدل سکتا ہے۔']],
+      hi: ['दुकान में कर्मचारी कैसे जोड़ूँ?', ['«المحل» खोलें और «الموظفون» तक जाएँ।', '«أضف موظف» दबाएँ, नाम, मोबाइल और पिन लिखें।', 'कर्मचारी अपने नंबर से लॉगिन करके दुकान के ऑर्डर लेता है।', 'उसे «مدير محل» बनाएँ तो क़ीमतें और मेन्यू बदल सकता है।']] }
+  ],
+  customer: [
+    { id: 'c1', go: { tab: 'home' },
+      ar: ['كيف أطلب؟', ['في «الرئيسية» اكتب وش تبي، أو اختر نوع الخدمة.', 'اختر المحل وأضف الأصناف، أو اكتب طلبك نصياً.', 'اختر التوصيل أو الاستلام وطريقة الدفع، وأرسل الطلب.']],
+      en: ['How do I order?', ['On «الرئيسية» (Home), type what you need or pick a service.', 'Choose a shop and add items, or write your order as text.', 'Choose delivery or pickup and payment, then send.']],
+      ur: ['آرڈر کیسے کروں؟', ['«الرئيسية» میں جو چاہیے لکھیں، یا سروس چنیں۔', 'دکان چنیں اور چیزیں شامل کریں، یا آرڈر لکھ دیں۔', 'ڈیلیوری یا خود لینا اور ادائیگی چنیں، پھر بھیجیں۔']],
+      hi: ['ऑर्डर कैसे करूँ?', ['«الرئيسية» में जो चाहिए लिखें, या सर्विस चुनें।', 'दुकान चुनें और सामान जोड़ें, या ऑर्डर लिख दें।', 'डिलीवरी या ख़ुद लेना और भुगतान चुनें, फिर भेजें।']] },
+    { id: 'c2', go: { tab: 'orders' },
+      ar: ['كيف أتابع طلبي وأكلّم المحل؟', ['افتح «طلباتي».', 'اضغط الطلب تشوف حالته خطوة بخطوة.', 'تحت الطلب فيه محادثة مع المحل، ورسالتك تنترجم له تلقائياً.']],
+      en: ['How do I track my order and talk to the shop?', ['Open «طلباتي» (My orders).', 'Tap the order to see its status step by step.', 'Below it there is a chat with the shop; your messages are translated for them.']],
+      ur: ['آرڈر کیسے دیکھوں اور دکان سے بات کیسے کروں؟', ['«طلباتي» کھولیں۔', 'آرڈر پر دبا کر ہر قدم کی حالت دیکھیں۔', 'نیچے دکان کے ساتھ چیٹ ہے، آپ کا پیغام خود ترجمہ ہو جاتا ہے۔']],
+      hi: ['ऑर्डर कैसे देखूँ और दुकान से बात कैसे करूँ?', ['«طلباتي» खोलें।', 'ऑर्डर पर दबाकर हर क़दम की स्थिति देखें।', 'नीचे दुकान के साथ चैट है, आपका मैसेज अपने-आप ट्रांसलेट होता है।']] },
+    { id: 'c3', go: { tab: 'orders' },
+      ar: ['كيف أعدّل طلبي أو ألغيه؟', ['افتح الطلب من «طلباتي».', 'قبل ما يبدأ المحل التنفيذ، اضغط «عدّل الطلب» أو «إلغاء الطلب».', 'بعد بدء التنفيذ ما يتعدّل، كلّم المحل في المحادثة.']],
+      en: ['How do I edit or cancel my order?', ['Open the order from «طلباتي».', 'Before the shop starts, tap «عدّل الطلب» (Edit) or «إلغاء الطلب» (Cancel).', 'After it starts, ask the shop in the chat.']],
+      ur: ['آرڈر میں تبدیلی یا منسوخی کیسے کروں؟', ['«طلباتي» سے آرڈر کھولیں۔', 'دکان کے شروع کرنے سے پہلے «عدّل الطلب» یا «إلغاء الطلب» دبائیں۔', 'شروع ہونے کے بعد چیٹ میں دکان سے کہیں۔']],
+      hi: ['ऑर्डर बदलूँ या रद्द कैसे करूँ?', ['«طلباتي» से ऑर्डर खोलें।', 'दुकान के शुरू करने से पहले «عدّل الطلب» या «إلغاء الطلب» दबाएँ।', 'शुरू होने के बाद चैट में दुकान से कहें।']] },
+    { id: 'c4', go: { tab: 'orders' },
+      ar: ['كيف أشوف حسابي الآجل؟', ['افتح «طلباتي».', 'في صندوق «عليك مبالغ آجلة» اضغط اسم المحل.', 'يطلع لك كشف الحساب ودفعاتك والمتبقي، وتقدر تشاركه بالواتساب.']],
+      en: ['How do I see my deferred account?', ['Open «طلباتي» (My orders).', 'In the amounts-due box, tap the shop\'s name.', 'You\'ll see your statement, payments and balance, and can share it by WhatsApp.']],
+      ur: ['اپنا ادھار کھاتہ کیسے دیکھوں؟', ['«طلباتي» کھولیں۔', '«عليك مبالغ آجلة» میں دکان کے نام پر دبائیں۔', 'کھاتہ، ادائیگیاں اور باقی رقم نظر آئے گی، واٹس ایپ پر بھیج بھی سکتے ہیں۔']],
+      hi: ['अपना उधार खाता कैसे देखूँ?', ['«طلباتي» खोलें।', '«عليك مبالغ آجلة» में दुकान के नाम पर दबाएँ।', 'खाता, भुगतान और बाक़ी रक़म दिखेगी, व्हाट्सऐप पर भेज भी सकते हैं।']] },
+    { id: 'c5', go: { tab: 'favs' },
+      ar: ['وش فايدة المفضلة؟', ['اضغط ⭐ عند أي محل يعجبك.', 'طلباتك النصية تروح لمحلات مفضلتك أول، وأول واحد يقبل ياخذ الطلب.', 'تلقاهم كلهم في «مفضلتي».']],
+      en: ['What are favorites for?', ['Tap ⭐ on any shop you like.', 'Your text orders go to your favorites first; the first to accept takes it.', 'Find them all in «مفضلتي» (Favorites).']],
+      ur: ['پسندیدہ کا کیا فائدہ ہے؟', ['کسی بھی دکان پر ⭐ دبائیں۔', 'آپ کے لکھے آرڈر پہلے پسندیدہ دکانوں کو جاتے ہیں، جو پہلے قبول کرے اسے ملتا ہے۔', 'سب «مفضلتي» میں ملیں گی۔']],
+      hi: ['पसंदीदा का क्या फ़ायदा है?', ['किसी भी दुकान पर ⭐ दबाएँ।', 'आपके लिखे ऑर्डर पहले पसंदीदा दुकानों को जाते हैं, जो पहले स्वीकार करे उसे मिलता है।', 'सब «مفضلتي» में मिलेंगी।']] },
+    { id: 'c6', go: { tab: 'account' },
+      ar: ['كيف أضيف عنوان أو أحدد موقعي؟', ['افتح «حسابي» ثم «عناويني».', 'اضغط «أضف عنواناً»، واختر المدينة والحي، وحدد موقعك على الخريطة.', 'اختر عنوانك الأساسي، وتقدر تغيّره مع كل طلب.']],
+      en: ['How do I add an address or set my location?', ['Open «حسابي» (Account) then addresses.', 'Tap «أضف عنواناً» (Add address), choose city and district, and set your location on the map.', 'Pick your main address; you can change it per order.']],
+      ur: ['پتہ کیسے شامل کروں یا لوکیشن کیسے لگاؤں؟', ['«حسابي» پھر «عناويني» کھولیں۔', '«أضف عنواناً» دبائیں، شہر اور محلہ چنیں، نقشے پر لوکیشن لگائیں۔', 'اپنا بنیادی پتہ چنیں، ہر آرڈر پر بدل سکتے ہیں۔']],
+      hi: ['पता कैसे जोड़ूँ या लोकेशन कैसे लगाऊँ?', ['«حسابي» फिर «عناويني» खोलें।', '«أضف عنواناً» दबाएँ, शहर और मोहल्ला चुनें, नक़्शे पर लोकेशन लगाएँ।', 'अपना मुख्य पता चुनें, हर ऑर्डर पर बदल सकते हैं।']] },
+    { id: 'c7', go: { act: 'install' },
+      ar: ['كيف أثبّت التطبيق على جوالي؟', ['اضغط «وديني هناك» تحت.', 'اتبع الخطوات حسب جوالك ومتصفحك.', 'بعدها تلقى أيقونة «وش تبي» في الشاشة الرئيسية.']],
+      en: ['How do I install the app?', ['Tap «Take me there» below.', 'Follow the steps for your phone and browser.', 'You\'ll find the «وش تبي» icon on your home screen.']],
+      ur: ['ایپ موبائل پر کیسے انسٹال کروں؟', ['نیچے «وہاں لے چلیں» دبائیں۔', 'اپنے موبائل اور براؤزر کے مطابق قدم اٹھائیں۔', 'پھر ہوم اسکرین پر «وش تبي» کا آئیکن ملے گا۔']],
+      hi: ['ऐप मोबाइल पर कैसे इंस्टॉल करूँ?', ['नीचे «वहाँ ले चलें» दबाएँ।', 'अपने मोबाइल और ब्राउज़र के हिसाब से क़दम उठाएँ।', 'फिर होम स्क्रीन पर «وش تبي» का आइकन मिलेगा।']] }
+  ]
+};
+HELP.provider.push(HELP.customer[6]);
+HELP.courier = [HELP.provider[6], HELP.customer[6]];
+HELP.broker = HELP.courier;
+const helpLang = () => { if (state.helpLang) return state.helpLang; const l = (me() || {}).lang; return ['ar', 'en', 'ur', 'hi'].includes(l) ? l : 'ar' };
+function helpSheet(s) {
+  const u = me(), L = helpLang(), T = HELP_UI[L], list = HELP[u.role] || [], dir = L === 'en' || L === 'hi' ? 'ltr' : 'rtl';
+  const langs = `<div class="help-langs">${HELP_LANGS.map(([k, n]) => `<button type="button" class="${k === L ? 'on' : ''}" data-act="helpLang" data-k="${k}">${n}</button>`).join('')}</div>`;
+  const it = s.q && list.find(x => x.id === s.q);
+  if (it) {
+    const [q, steps] = it[L] || it.ar;
+    return `<div dir="${dir}" lang="${L}">${langs}<button type="button" class="link help-back" data-act="helpQ" data-k="">${dir === 'rtl' ? '›' : '‹'} ${T.back}</button>
+      <h2 style="margin:6px 0 10px">${esc(q)}</h2><ol class="help-steps">${steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+      ${it.go ? `<button class="btn primary block" data-act="helpGo" data-k="${it.id}">${T.go}</button>` : ''}
+      <button class="btn ghost block" data-act="close">${L === 'ar' ? 'إغلاق' : L === 'ur' ? 'بند کریں' : L === 'hi' ? 'बंद करें' : 'Close'}</button></div>`;
+  }
+  return `<div dir="${dir}" lang="${L}">${langs}<h2 style="margin:8px 0 2px">${icon('chat', 'sm')} ${T.title}</h2><p class="muted sm" style="margin:0 0 10px">${T.sub}</p>
+    <div class="help-list">${list.map(x => `<button type="button" class="help-q" data-act="helpQ" data-k="${x.id}"><span>${esc((x[L] || x.ar)[0])}</span><span aria-hidden="true">${dir === 'rtl' ? '‹' : '›'}</span></button>`).join('')}</div>
+    <p class="muted xs" style="margin:12px 0 0">${T.more}</p></div>`;
+}
 function nav(u) {
-  return `<nav class="tabs">${tabsFor(u).map(t => { const n = badge(t.k); return `<button class="${state.tab === t.k ? 'on' : ''}" data-act="tab" data-k="${t.k}" aria-current="${state.tab === t.k ? 'page' : 'false'}">${icon(t.i)}<span>${t.l}</span>${n ? `<span class="cnt">${n}</span>` : ''}</button>` }).join('')}</nav>`;
+  return `${(HELP[u.role] || []).length && !state.sheet ? `<button class="help-fab" data-act="helpOpen" aria-label="مساعدة" title="مساعدة">؟</button>` : ''}<nav class="tabs">${tabsFor(u).map(t => { const n = badge(t.k); return `<button class="${state.tab === t.k ? 'on' : ''}" data-act="tab" data-k="${t.k}" aria-current="${state.tab === t.k ? 'page' : 'false'}">${icon(t.i)}<span>${t.l}</span>${n ? `<span class="cnt">${n}</span>` : ''}</button>` }).join('')}</nav>`;
 }
 function body(u, top) {
   if (top) { switch (top.v) { case 'provider': return providerView(top.id); case 'category': return categoryView(top.id); case 'checkout': return checkoutView(); case 'order': return orderView(top.id) } }
@@ -2441,9 +2566,25 @@ function ledgerSheet() {
     <button class="btn primary block" data-act="ledSave" ${P.entries.length && L.cid && L.pid && !P.bad.length ? '' : 'disabled'}>سجّل${P.entries.length ? ' ' + plural(P.entries.length, 'عملية واحدة', 'عمليتين', 'عمليات') + ' بمجموع ' + money(total) : ' العمليات'}</button>
     <button class="btn ghost block" data-act="close">إلغاء</button>`;
 }
+/* تقويم شهري لاختيار يوم (بدل منتقي التاريخ في المتصفح) */
+const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dmy = v => v ? v.split('-').reverse().join('/') : '—';
+function calField(id, name, label, value, key) {
+  return `<label class="fld" for="${id}"><span>${label}</span><input type="hidden" name="${name}" value="${value}"><button type="button" id="${id}" class="cal-btn" data-act="calOpen" data-k="${key}" data-v="${value}" data-l="${esc(label)}">${icon('calendar', 'sm')}<span class="num">${dmy(value)}</span></button></label>`;
+}
+function calSheet(s) {
+  const v = s.view, y = v.getFullYear(), m = v.getMonth(), first = new Date(y, m, 1), lead = first.getDay(), days = new Date(y, m + 1, 0).getDate(), today = ymdOf(new Date());
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<span></span>');
+  for (let d = 1; d <= days; d++) { const k = ymdOf(new Date(y, m, d)); cells.push(`<button type="button" class="${k === s.val ? 'sel' : ''} ${k === today ? 'today' : ''}" data-act="calPick" data-v="${k}">${d}</button>`) }
+  return `<h2>${esc(s.label)}</h2>
+    <div class="cal-head"><button type="button" class="iconbtn light" data-act="calNav" data-k="-1" aria-label="الشهر السابق">›</button><b>${AR_MONTHS[m]} ${y}</b><button type="button" class="iconbtn light" data-act="calNav" data-k="1" aria-label="الشهر التالي">‹</button></div>
+    <div class="cal-grid">${['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'].map(x => `<span class="wd">${x}</span>`).join('')}${cells.join('')}</div>
+    <div class="row2"><button type="button" class="btn ghost" data-act="calPick" data-v="${today}">اليوم</button><button type="button" class="btn ghost" data-act="close">إلغاء</button></div>`;
+}
 function cleanMatches(q) {
   const st = { cancelled: ['cancelled', 'rejected'], finished: ['delivered', 'closed', 'cancelled', 'rejected'], all: null }[q.scope];
-  return db.orders.filter(o => o.createdAt < q.before && (!st || st.includes(o.status)) && (q.withDue || !(isDue(o) && ['delivered', 'closed'].includes(o.status)))).sort(byNew);
+  return db.orders.filter(o => o.createdAt < q.before && (!q.from || o.createdAt >= q.from) && (!st || st.includes(o.status)) && (q.withDue || !(isDue(o) && ['delivered', 'closed'].includes(o.status)))).sort(byNew);
 }
 function cleanList() {
   const q = state.clean, list = cleanMatches(q), sel = q.sel;
@@ -2469,7 +2610,8 @@ VIEWS.a_settings = u => {
   (() => { const d = state.cleanDraft || {}; return card('تنظيف الطلبات', `<p class="muted sm">احذف الطلبات القديمة اللي ما لها داعي. الطلبات الآجلة اللي ما تسدّدت ما تنحذف إلا إذا اخترت ذلك.</p>
     <form data-form="clean" class="stack">
       <label class="fld" for="cl-scope"><span>أي الطلبات</span><select id="cl-scope" name="scope">${[['cancelled', 'الملغاة والمعتذر عنها فقط'], ['finished', 'المنتهية والملغاة'], ['all', 'كل الطلبات حتى الجارية']].map(([k, l]) => `<option value="${k}" ${d.scope === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="fld" for="cl-date"><span>اللي أُنشئت قبل</span><input id="cl-date" name="before" type="date" required value="${d.before || new Date(Date.now() + 864e5).toISOString().slice(0, 10)}"></label>
+      ${(() => { const f = d.from || ymdOf(new Date(Date.now() - 6 * 864e5)), t = d.to || ymdOf(new Date()); return `<div class="row2">${calField('cl-from', 'from', 'من تاريخ', f, 'from')}${calField('cl-to', 'to', 'إلى تاريخ', t, 'to')}</div>
+      <p class="muted xs" style="margin:-4px 0 0">لطلبات يوم واحد، خلّ «من» و«إلى» نفس اليوم.</p>` })()}
       <label class="toggle-row" for="cl-due"><span><b>تشمل الآجل غير المسدد</b><small class="muted">انتبه: تختفي المبالغ المستحقة من سجلات العملاء والمحلات</small></span><input type="checkbox" id="cl-due" name="withDue" ${d.withDue ? 'checked' : ''}></label>
       ${state.clean ? cleanList() : '<button class="btn dark block">اعرض الطلبات</button>'}
     </form>`) })();
@@ -2566,6 +2708,8 @@ function sheetHtml() {
   if (s.type === 'resetPin') { const x = (db.users || []).find(y => y.id === s.id); h = `<h2>رمز جديد لـ ${esc(x?.name)}</h2><p class="muted sm">اكتب رمزاً من 4 أرقام وبلّغه لصاحب الحساب. يُفك القفل تلقائياً.</p><form data-form="resetPin" class="stack">
     <label class="fld" for="rp"><span>الرمز الجديد</span><input id="rp" name="pin" type="text" inputmode="numeric" maxlength="4" dir="ltr" required></label><button class="btn primary block">حفظ</button></form>` }
   if (s.type === 'ledger') h = ledgerSheet();
+  if (s.type === 'help') h = helpSheet(s);
+  if (s.type === 'cal') h = calSheet(s);
   if (s.type === 'img') h = `<div class="img-view"><img src="${s.src}" alt="${esc(s.name)}"></div><h2 style="margin:10px 0 0">${esc(s.name)}</h2><p class="num" style="margin:0">${money(s.price)}</p><button class="btn ghost block" data-act="close">إغلاق</button>`;
   if (s.type === 'stmt') h = stmtSheet(s);
   if (s.type === 'toCOD') { const o = O(s.id); h = `<h2>تحويل الدفع · طلب #${s.id}</h2><p class="muted sm">يتحوّل الطلب من <b style="color:var(--bad)">آجل</b> إلى <b>الدفع عند الاستلام</b>، ويوصل ${esc(o?.customerName || 'العميل')} تنبيه بالتغيير، ويقدر يلغي الطلب إذا ما ناسبه.</p>
@@ -2636,6 +2780,21 @@ const ACT = {
     await shareImage(await stmtBlob(d.cid, d.pid), `statement-${fmtD(Date.now()).replace(/\//g, '-')}.png`, text, u.role === 'customer' ? N.pPhone : N.cPhone);
   },
   voidPay(d) { if (!confirm('إلغاء هذه الدفعة؟ ترجع الطلبات اللي سددتها غير مسددة.')) return; run('voidPay', { id: d.id }, 'أُلغيت الدفعة') },
+  calOpen(d) { const v = d.v || ymdOf(new Date()), [y, m] = v.split('-').map(Number); state.sheet = { type: 'cal', key: d.k, val: v, label: d.l, view: new Date(y, m - 1, 1) }; render() },
+  calNav(d) { const v = state.sheet.view; state.sheet.view = new Date(v.getFullYear(), v.getMonth() + Number(d.k), 1); render() },
+  calPick(d) {
+    const s = state.sheet, f = document.querySelector('form[data-form=clean]'), cur = state.cleanDraft || {};
+    const base = { scope: f ? f.scope.value : cur.scope, from: f ? f.from.value : cur.from, to: f ? f.to.value : cur.to, withDue: f ? f.withDue.checked : cur.withDue };
+    state.cleanDraft = { ...base, [s.key]: d.v }; state.clean = null; state.sheet = null; render();
+  },
+  helpOpen() { state.sheet = { type: 'help', q: '' }; render() },
+  helpLang(d) { state.helpLang = d.k; render() },
+  helpQ(d) { state.sheet.q = d.k; render(); $('.sheet')?.scrollTo?.(0, 0) },
+  helpGo(d) {
+    const it = (HELP[me().role] || []).find(x => x.id === d.k); if (!it) return; const g = it.go;
+    state.sheet = null;
+    if (g.tab) ACT.tab({ k: g.tab }); else if (g.sheet) { state.sheet = { type: g.sheet }; render() } else if (g.act && ACT[g.act]) ACT[g.act]({});
+  },
   ledOpen() { const y = new Date().getFullYear(); state.led = state.led || { cid: '', pid: '', title: 'أغراض من البقالة', later: true, text: '', year: String(y) }; state.sheet = { type: 'ledger' }; render() },
   ledLater() { state.led.later = !state.led.later; render() },
   ledPreview() { render() },
@@ -2831,7 +2990,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.dataset.clean && state.clean) { const id = +e.target.dataset.clean; e.target.checked ? state.clean.sel.add(id) : state.clean.sel.delete(id); const sc = $('.clist')?.scrollTop; render(); const l = $('.clist'); if (l) l.scrollTop = sc; return }
-  if (/^cl-/.test(e.target.id)) { const f = e.target.form, fd = new FormData(f); state.cleanDraft = { scope: fd.get('scope'), before: fd.get('before'), withDue: fd.get('withDue') === 'on' }; state.clean = null; render(); return }
+  if (/^cl-/.test(e.target.id)) { const f = e.target.form, fd = new FormData(f); state.cleanDraft = { scope: fd.get('scope'), from: fd.get('from'), to: fd.get('to'), withDue: fd.get('withDue') === 'on' }; state.clean = null; render(); return }
   if (e.target.id === 'rp-m') { const amt = $('#rp-amt')?.value || ''; state.payMethod = e.target.value; render(); const i = $('#rp-amt'); if (i) i.value = amt; if (state.payMethod === 'أخرى') $('#rp-note')?.focus(); return }
   if (e.target.id === 'eu-role') { state.euDraft = { name: $('#eu-name').value, phone: $('#eu-phone').value }; state.euRole = e.target.value; render(); return }
   const t = e.target;
@@ -2996,8 +3155,10 @@ const FORMS = {
   },
   editText(f) { const id = state.sheet.id; run('editOrder', { id, text: (new FormData(f).get('text') || '').trim() }, 'تم حفظ التعديل', () => { state.sheet = null }) },
   clean(f) {
-    const fd = new FormData(f), q = { scope: fd.get('scope'), before: new Date(fd.get('before') + 'T00:00:00').getTime(), withDue: fd.get('withDue') === 'on' };
-    state.cleanDraft = { scope: q.scope, before: fd.get('before'), withDue: q.withDue };
+    const fd = new FormData(f);
+    let a = fd.get('from'), b = fd.get('to'); if (a > b) [a, b] = [b, a];
+    const q = { scope: fd.get('scope'), from: new Date(a + 'T00:00:00').getTime(), before: new Date(b + 'T00:00:00').getTime() + 864e5, withDue: fd.get('withDue') === 'on' };
+    state.cleanDraft = { scope: q.scope, from: a, to: b, withDue: q.withDue };
     state.clean = Object.assign({ sel: new Set(cleanMatches(q).map(o => o.id)) }, q); render();
   },
   settings(f) {
