@@ -487,7 +487,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.20';
+const APP_VERSION = '3.21';
 const NEED_SERVER = '3.9'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -2272,9 +2272,10 @@ function stmtSheet(s) {
   const d = ts => new Date(ts).toLocaleDateString('ar-SA-u-nu-latn-ca-gregory', { day: 'numeric', month: 'numeric' });
   const body = D.rows.slice().reverse().map(r => r.t === 'o'
     ? `<tr><td>${d(r.at)}</td><td><button class="link" data-act="open" data-v="order" data-id="${r.o.id}">${esc(r.o.text || r.o.items?.[0]?.name || 'طلب')} #${r.o.id}</button>${r.o.paidAmt > 0 && !r.o.paidAt ? `<br><small class="bad-t">باقي ${money(r.o.total - r.o.paidAmt)}</small>` : ''}</td><td class="num">${money(r.o.total)}</td><td></td><td class="num">${money(r.bal)}</td></tr>`
-    : `<tr class="pay-row ${r.p.voidAt ? 'void' : ''}"><td>${d(r.at)}</td><td>${icon('wallet', 'xs')} دفعة${r.p.note ? ` · ${esc(r.p.note)}` : ''}${r.p.byName ? `<br><small class="muted">استلمها ${esc(r.p.byName)}</small>` : ''}${r.p.voidAt ? '<br><small class="bad-t">ملغاة</small>' : canVoid ? `<br><button class="link xs" data-act="voidPay" data-id="${r.p.id}">إلغاء الدفعة</button>` : ''}</td><td></td><td class="num good-t">${money(r.p.amount)}</td><td class="num">${money(r.bal)}</td></tr>`).join('');
+    : `<tr class="pay-row ${r.p.voidAt ? 'void' : ''}"><td>${d(r.at)}</td><td>${icon('wallet', 'xs')} دفعة${r.p.note ? ` · ${esc(r.p.note)}` : ''}${r.p.byName ? `<br><small class="muted">استلمها ${esc(r.p.byName)}</small>` : ''}${r.p.voidAt ? '<br><small class="bad-t">ملغاة</small>' : `<br><button class="link xs" data-act="shareRcpt" data-id="${r.p.id}">مشاركة الإيصال</button>${canVoid ? ` · <button class="link xs" data-act="voidPay" data-id="${r.p.id}">إلغاء</button>` : ''}`}</td><td></td><td class="num good-t">${money(r.p.amount)}</td><td class="num">${money(r.bal)}</td></tr>`).join('');
   return `<h2>${icon('receipt', 'sm')} كشف حساب</h2>
     <p class="muted sm" style="margin:0">${esc(cName)} · ${esc(pName)}</p>
+    ${s.lastPay && (db.payments || []).some(p => p.id === s.lastPay && !p.voidAt) ? `<button class="btn good block" data-act="shareRcpt" data-id="${s.lastPay}">${icon('send', 'sm')} أرسل إيصال الدفعة للعميل</button>` : ''}
     <div class="stmt-bal ${D.left > 0 ? 'due' : 'ok'}"><span>${prov || adm ? 'المتبقي على العميل' : 'المتبقي عليك'}</span><b class="num">${money(D.left)}</b></div>
     ${canRecv ? `<form class="stmt-recv" data-form="recvPay" data-cid="${cid}" data-pid="${pid}">
       <div class="row2"><label class="fld" for="rp-amt"><span>المبلغ المستلم</span><input id="rp-amt" name="amount" inputmode="decimal" dir="ltr" placeholder="0" required></label>
@@ -2283,7 +2284,79 @@ function stmtSheet(s) {
       <div class="row2"><button class="btn primary block">${icon('wallet', 'sm')} استلام دفعة</button><button type="button" class="btn good block" data-act="payAll" data-cid="${cid}" data-pid="${pid}">سدّد الكل · ${money(D.left)}</button></div>
       <p class="muted xs" style="margin:0">الدفعة تسدّد أقدم الطلبات أول، والباقي يبقى جزئي على الطلب.</p></form>` : ''}
     ${D.rows.length ? `<div class="led-wrap stmt-wrap"><table class="led-t"><thead><tr><th>التاريخ</th><th>البيان</th><th>عليه</th><th>دفع</th><th>المتبقي</th></tr></thead><tbody>${body}</tbody></table></div>` : '<p class="muted sm center-t">ما فيه حركات آجل بعد.</p>'}
+    ${D.rows.length ? `<button class="btn ghost block" data-act="shareStmt" data-cid="${cid}" data-pid="${pid}">${icon('send', 'sm')} مشاركة الكشف</button>` : ''}
     <button class="btn ghost block" data-act="close">إغلاق</button>`;
+}
+/* ============================================================
+   مشاركة إيصال الدفعة / كشف الحساب كصورة (بدون حفظ على الجهاز)
+   ============================================================ */
+const fmtD = (ts, time) => { const d = new Date(ts), p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}${time ? ` ${p(d.getHours())}:${p(d.getMinutes())}` : ''}` };
+const m2 = n => `${(Math.round(n * 100) / 100).toLocaleString('en-US')} ر.س`;
+async function drawCard(title, sub, blocks) {
+  try { await document.fonts.load('700 30px Tajawal'); await document.fonts.load('400 26px Tajawal') } catch (e) { }
+  const W = 1080, P = 64, F = "'Tajawal','Segoe UI',Tahoma,Arial,sans-serif";
+  const lines = []; let y = 300;
+  blocks.forEach(b => { lines.push({ ...b, y }); y += b.h || 64 });
+  const H = y + 140, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.direction = 'rtl';
+  x.fillStyle = '#F5F6FA'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#1D2A4D'; x.fillRect(0, 0, W, 220);
+  x.fillStyle = '#EB8420'; x.beginPath(); x.roundRect ? x.roundRect(P, 64, 84, 72, 18) : x.rect(P, 64, 84, 72); x.fill();
+  x.fillStyle = '#fff'; x.font = `700 52px ${F}`; x.textAlign = 'center'; x.fillText('؟', P + 42, 120);
+  x.textAlign = 'right'; x.font = `700 60px ${F}`; x.fillText('وش تبي', W - P, 112);
+  x.font = `400 32px ${F}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(title, W - P, 172);
+  x.textAlign = 'left'; x.font = `400 26px ${F}`; x.fillText(sub, P + 110, 112);
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect ? x.roundRect(P - 24, 250, W - 2 * P + 48, H - 330, 28) : x.rect(P - 24, 250, W - 2 * P + 48, H - 330); x.fill();
+  lines.forEach(l => {
+    if (l.sep) { x.strokeStyle = '#E3E6EE'; x.lineWidth = 2; x.beginPath(); x.moveTo(P, l.y + 20); x.lineTo(W - P, l.y + 20); x.stroke(); return }
+    if (l.big) { x.textAlign = 'center'; x.fillStyle = l.color || '#2E7D32'; x.font = `700 84px ${F}`; x.fillText(l.big, W / 2, l.y + 80); x.fillStyle = '#6B7280'; x.font = `400 28px ${F}`; if (l.cap) x.fillText(l.cap, W / 2, l.y + 148); return }
+    x.textAlign = 'right'; x.fillStyle = l.muted ? '#6B7280' : '#1F2937'; x.font = `${l.bold ? 700 : 400} ${l.size || 32}px ${F}`; x.fillText(l.k, W - P, l.y + 40);
+    if (l.v != null) { x.textAlign = 'left'; x.fillStyle = l.color || '#1F2937'; x.font = `700 ${l.size || 32}px ${F}`; x.fillText(l.v, P, l.y + 40) }
+  });
+  x.textAlign = 'center'; x.fillStyle = '#9CA3AF'; x.font = `400 26px ${F}`; x.fillText('wishtabi.github.io · وش تبي', W / 2, H - 40);
+  return await new Promise(r => c.toBlob(r, 'image/png'));
+}
+function stmtNames(cid, pid) {
+  const o = db.orders.find(x => x.customerId === cid && x.providerId === pid) || {};
+  const u = me();
+  return { c: o.customerName || (u.role === 'customer' ? u.name : ''), p: o.providerName || (u.role === 'provider' ? u.name : ''), cPhone: o.customerPhone || '', pPhone: o.providerPhone || '' };
+}
+async function receiptBlob(pay) {
+  const N = stmtNames(pay.customerId, pay.providerId), D = stmtData(pay.customerId, pay.providerId);
+  const row = D.rows.find(r => r.t === 'p' && r.p.id === pay.id), after = row ? row.bal : D.left;
+  const al = (pay.alloc || []).map(a => { const o = db.orders.find(x => x.id === a.id) || {}; const full = o.paidAt && a.amt >= (o.total || 0) - 0.001 || (o.paidAt && (o.paidAmt || 0) >= o.total); return { k: `طلب #${a.id}${o.createdAt ? ' · ' + fmtD(o.createdAt) : ''}`, v: m2(a.amt) + (o.total && a.amt < o.total - 0.001 ? ` من ${m2(o.total)}` : ''), size: 28, h: 52 } });
+  return drawCard('إيصال سداد', fmtD(pay.at, true), [
+    { big: m2(pay.amount), cap: `طريقة الدفع: ${pay.note || 'نقداً'}`, h: 180 },
+    { sep: 1, h: 40 },
+    { k: 'المحل', v: N.p }, { k: 'العميل', v: N.c }, { k: 'استلمها', v: pay.byName || N.p },
+    { sep: 1, h: 40 },
+    { k: 'الدفعة سدّدت:', bold: 1, h: 56 }, ...al,
+    { sep: 1, h: 40 },
+    { k: 'المتبقي على الحساب بعد الدفعة', v: m2(after), bold: 1, color: after > 0 ? '#C62828' : '#2E7D32', size: 34, h: 70 }
+  ]);
+}
+async function stmtBlob(cid, pid) {
+  const N = stmtNames(cid, pid), D = stmtData(cid, pid);
+  const tot = D.rows.filter(r => r.t === 'o').reduce((s, r) => s + r.o.total, 0), paid = D.rows.filter(r => r.t === 'p' && !r.p.voidAt).reduce((s, r) => s + r.p.amount, 0);
+  const last = D.rows.filter(r => !(r.t === 'p' && r.p.voidAt)).slice(-14).reverse().map(r => r.t === 'o'
+    ? { k: `${fmtD(r.at)} · ${r.o.text || 'طلب'} #${r.o.id}`, v: '+' + m2(r.o.total), size: 26, h: 48 }
+    : { k: `${fmtD(r.at)} · دفعة (${r.p.note || 'نقداً'})`, v: '−' + m2(r.p.amount), color: '#2E7D32', size: 26, h: 48 });
+  return drawCard('كشف حساب آجل', fmtD(Date.now(), true), [
+    { big: m2(D.left), cap: 'المتبقي على الحساب', color: D.left > 0 ? '#C62828' : '#2E7D32', h: 180 },
+    { sep: 1, h: 40 },
+    { k: 'المحل', v: N.p }, { k: 'العميل', v: N.c },
+    { k: 'إجمالي المشتريات الآجلة', v: m2(tot) }, { k: 'إجمالي المدفوع', v: m2(paid), color: '#2E7D32' },
+    { sep: 1, h: 40 },
+    { k: D.rows.length > 14 ? 'آخر الحركات:' : 'الحركات:', bold: 1, h: 56 }, ...last
+  ]);
+}
+async function shareImage(blob, name, text, phone) {
+  const file = new File([blob], name, { type: 'image/png' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return }
+  } catch (e) { if (e && e.name === 'AbortError') return }
+  const ph = String(phone || '').replace(/\D/g, '').replace(/^0/, '966');
+  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(text)}`, '_blank');
 }
 /* ============================================================
    ترحيل دفتر: الإدارة تسجّل مشتريات سابقة من دفتر المحل
@@ -2508,7 +2581,21 @@ const ACT = {
   changeApi() { state.boot = 'setup'; render() },
   refresh() { run('sync', {}, () => me().status === 'active' ? 'تم اعتماد حسابك' : 'حسابك ما زال بانتظار الاعتماد') },
   stmt(d) { state.sheet = { type: 'stmt', cid: d.cid, pid: d.pid }; state.payMethod = 'نقداً'; render() },
-  payAll(d) { const D = stmtData(d.cid, d.pid); if (!confirm(`تسجيل سداد كامل الحساب: ${money(D.left)}؟`)) return; run('receivePay', { customerId: d.cid, providerId: d.pid, all: true, note: 'سداد كامل الحساب' }, 'تم تسجيل سداد الحساب كاملاً') },
+  payAll(d) { const D = stmtData(d.cid, d.pid); if (!confirm(`تسجيل سداد كامل الحساب: ${money(D.left)}؟`)) return; run('receivePay', { customerId: d.cid, providerId: d.pid, all: true, note: 'سداد كامل الحساب' }, 'تم تسجيل سداد الحساب كاملاً', r => { if (state.sheet) state.sheet.lastPay = r.id }) },
+  async shareRcpt(d) {
+    const p = (db.payments || []).find(x => x.id === d.id); if (!p) return;
+    const N = stmtNames(p.customerId, p.providerId), u = me();
+    toast('يجهّز الإيصال…');
+    const D = stmtData(p.customerId, p.providerId), row = D.rows.find(r => r.t === 'p' && r.p.id === p.id), after = row ? row.bal : D.left;
+    const text = `إيصال سداد من ${N.p}\nالعميل: ${N.c}\nالتاريخ: ${fmtD(p.at, true)}\nالمبلغ: ${m2(p.amount)} (${p.note || 'نقداً'})\nالمتبقي على الحساب: ${m2(after)}\n— وش تبي`;
+    await shareImage(await receiptBlob(p), `receipt-${p.id}.png`, text, u.role === 'customer' ? N.pPhone : N.cPhone);
+  },
+  async shareStmt(d) {
+    const N = stmtNames(d.cid, d.pid), D = stmtData(d.cid, d.pid), u = me();
+    toast('يجهّز الكشف…');
+    const text = `كشف حساب آجل · ${N.p}\nالعميل: ${N.c}\nالمتبقي على الحساب: ${m2(D.left)}\nبتاريخ ${fmtD(Date.now())}\n— وش تبي`;
+    await shareImage(await stmtBlob(d.cid, d.pid), `statement-${fmtD(Date.now()).replace(/\//g, '-')}.png`, text, u.role === 'customer' ? N.pPhone : N.cPhone);
+  },
   voidPay(d) { if (!confirm('إلغاء هذه الدفعة؟ ترجع الطلبات اللي سددتها غير مسددة.')) return; run('voidPay', { id: d.id }, 'أُلغيت الدفعة') },
   ledOpen() { const y = new Date().getFullYear(); state.led = state.led || { cid: '', pid: '', title: 'أغراض من البقالة', later: true, text: '', year: String(y) }; state.sheet = { type: 'ledger' }; render() },
   ledLater() { state.led.later = !state.led.later; render() },
@@ -2868,7 +2955,7 @@ const FORMS = {
     if (amt > D.left + 0.001) { toast(`المبلغ أكبر من المتبقي (${money(D.left)})`); return }
     const m = f.method.value, other = f.note ? f.note.value.trim() : '';
     if (m === 'أخرى' && !other) { toast('وضّح طريقة الدفع'); return }
-    run('receivePay', { customerId: f.dataset.cid, providerId: f.dataset.pid, amount: amt, note: m === 'أخرى' ? other : m }, r => r.left > 0 ? `تم استلام ${money(r.amount)} · المتبقي ${money(r.left)}` : `تم استلام ${money(r.amount)} · الحساب مسدّد بالكامل`, () => { state.payMethod = 'نقداً' });
+    run('receivePay', { customerId: f.dataset.cid, providerId: f.dataset.pid, amount: amt, note: m === 'أخرى' ? other : m }, r => r.left > 0 ? `تم استلام ${money(r.amount)} · المتبقي ${money(r.left)}` : `تم استلام ${money(r.amount)} · الحساب مسدّد بالكامل`, r => { state.payMethod = 'نقداً'; if (state.sheet) state.sheet.lastPay = r.id });
   },
   cityAdd(f) {
     const v = f.v.value.trim(), kind = f.dataset.kind, cs = cloneCities(); if (!v) return;
