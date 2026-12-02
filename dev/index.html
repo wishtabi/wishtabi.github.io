@@ -331,7 +331,12 @@ details.more[open] summary{margin-bottom:12px}
 .cal-grid .wd{font-size:11px;color:var(--muted);text-align:center;padding:4px 0}
 .cal-grid button{aspect-ratio:1;border:0;border-radius:12px;background:var(--bg);color:var(--ink);font:600 15px var(--font);cursor:pointer}
 .cal-grid button.today{box-shadow:inset 0 0 0 2px #EB8420} .cal-grid button.sel{background:#1D2A4D;color:#fff}
-.dash{background:#1E4B85;color:#fff;border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(30,75,133,.25)}
+.dash{position:relative;background:#1E4B85;color:#fff;border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(30,75,133,.25)}
+.dash-close{position:absolute;top:12px;inset-inline-start:12px;width:34px;height:34px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;font:700 15px var(--font);cursor:pointer}
+.dash-mini{display:flex;align-items:center;gap:12px;width:100%;padding:14px;margin-bottom:14px;border:0;border-radius:18px;background:#1E4B85;color:#fff;font:inherit;text-align:start;cursor:pointer;box-shadow:0 6px 18px rgba(30,75,133,.22)}
+.dash-mini .dm-ic{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.dash-mini .dm-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0} .dash-mini .dm-t small{font-size:12px;opacity:.75}
+.dash-mini .dm-v{font-size:20px;white-space:nowrap} .dash-mini .dm-v small{font-size:12px;opacity:.8} .dash-mini .dm-go{font-size:22px;opacity:.7}
 .dash-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:10px} .dash-nav b{font-size:15px;min-width:120px;text-align:center}
 .dash-nav button{width:34px;height:34px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;font:700 18px var(--font);cursor:pointer} .dash-nav button:disabled{opacity:.3;cursor:default}
 .dash-top{display:grid;grid-template-columns:1fr;gap:14px}
@@ -520,7 +525,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.28';
+const APP_VERSION = '3.29';
 const NEED_SERVER = '3.10'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -2327,6 +2332,7 @@ const selCity = cs => cs.find(c => c.name === state.city) || cs[0];
 const DASH_COLORS = ['#EC6F76', '#9CC7F5', '#8FDCC8', '#EDB45E', '#B79CF2', '#F2A07B', '#7FB3D5', '#C9D67A', '#E58FB8', '#A0AEC0'];
 const n2 = v => (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
 function dashCard() {
+  if (state.dashOpen === undefined) state.dashOpen = lsGet('weshtabi_dash') === '1';
   const k = state.dashM || mKey(Date.now()), inM = t => mKey(t) === k;
   const done = db.orders.filter(o => ['delivered', 'closed'].includes(o.status) && inM(o.deliveredAt || o.createdAt));
   const sales = done.reduce((a, o) => a + o.total, 0), fee = done.reduce((a, o) => a + commFee(o), 0);
@@ -2340,7 +2346,8 @@ function dashCard() {
   const due = db.orders.reduce((a, o) => a + dueLeft(o), 0), later = done.filter(o => o.pay === 'later').reduce((a, o) => a + o.total, 0);
   const isNow = k === mKey(Date.now());
   const tile = (l, v, sub) => `<div class="dt"><span>${l}</span><b class="num">${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  return `<section class="dash">
+  if (!state.dashOpen) return `<button type="button" class="dash-mini" data-act="dashToggle" aria-expanded="false"><span class="dm-ic">${icon('chart')}</span><span class="dm-t"><b>لوحة المؤشرات</b><small>${mLabel(k)} · ${done.length} طلب منفّذ</small></span><b class="num dm-v">${n2(sales)} <small>ر.س</small></b><span class="dm-go">‹</span></button>`;
+  return `<section class="dash"><button type="button" class="dash-close" data-act="dashToggle" aria-expanded="true" aria-label="إغلاق اللوحة">✕</button>
     <div class="dash-nav"><button type="button" data-act="dashM" data-k="-1" aria-label="الشهر السابق">›</button><b>${mLabel(k)}</b><button type="button" data-act="dashM" data-k="1" ${isNow ? 'disabled' : ''} aria-label="الشهر التالي">‹</button></div>
     <div class="dash-top">
       <div class="dash-hero"><span>مبيعات المنصة ${isNow ? 'هذا الشهر' : 'في الشهر'}</span><b class="num">${n2(sales)}<small> ر.س</small></b>
@@ -2370,13 +2377,8 @@ VIEWS.a_overview = u => {
   const os = db.orders, done = os.filter(o => ['delivered', 'closed'].includes(o.status)), us = db.users || [], s = db.settings;
   const byCat = CATS.map(c => ({ c, n: os.filter(o => o.cat === c.id).length })).filter(x => x.n).sort((a, b) => b.n - a.n), mx = Math.max(1, ...byCat.map(x => x.n));
   return `${dashCard()}${s.trial ? `<div class="note info">${icon('shield', 'sm')} فترة التجربة مفعّلة حتى ${esc(s.trialEnds)}، والعمولة صفر على الطلبات الجديدة.</div>` : ''}
-  <div class="tiles"><div class="tile hl"><span>كل الطلبات</span><b class="num">${os.length}</b><small>${os.filter(o => ACTIVE.includes(o.status)).length} جارية الآن</small></div>
-    <div class="tile"><span>قيمة المنفّذ</span><b class="num">${money(done.reduce((a, o) => a + o.total, 0))}</b><small>${done.length} طلب منتهٍ</small></div>
-    <div class="tile"><span>طالبو الخدمة</span><b class="num">${us.filter(x => x.role === 'customer').length}</b><small>حساب مسجّل</small></div>
-    <div class="tile"><span>مقدمو الخدمة</span><b class="num">${us.filter(x => x.role === 'provider' && x.status === 'active').length}</b><small>${us.filter(x => x.status === 'pending').length} بانتظار الاعتماد</small></div></div>
   ${commCard(done)}
   ${settleCard()}
-  ${byCat.length ? card('الطلبات حسب الخدمة', `<div class="hbar">${byCat.map(x => `<div><span>${x.c.name}</span><i style="width:${x.n / mx * 100}%"></i><em>${x.n}</em></div>`).join('')}</div>`) : ''}
   ${accountCard()}`;
 };
 /* عمولات المنصة: تُحسب عند التسليم، وفق النسب السارية وقت إنشاء الطلب */
@@ -2847,6 +2849,7 @@ const ACT = {
     const base = { scope: f ? f.scope.value : cur.scope, from: f ? f.from.value : cur.from, to: f ? f.to.value : cur.to, withDue: f ? f.withDue.checked : cur.withDue };
     state.cleanDraft = { ...base, [s.key]: d.v }; state.clean = null; state.sheet = null; render();
   },
+  dashToggle() { state.dashOpen = !state.dashOpen; try { lsSet('weshtabi_dash', state.dashOpen ? '1' : '') } catch (e) { } render() },
   dashM(d) { const k = state.dashM || mKey(Date.now()), n = mShift(k, Number(d.k)); state.dashM = n > mKey(Date.now()) ? mKey(Date.now()) : n; render() },
   helpOpen() { state.sheet = { type: 'help', q: '' }; render() },
   helpLang(d) { state.helpLang = d.k; render() },
