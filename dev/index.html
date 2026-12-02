@@ -534,7 +534,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.31';
+const APP_VERSION = '3.32';
 const NEED_SERVER = '3.10'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -2352,7 +2352,7 @@ function dashCard() {
   const pct = v => sales ? (v / sales * 100).toFixed(2) + '%' : '0%';
   const custs = new Set(done.map(o => o.customerId)).size, shops = new Set(done.map(o => o.providerId)).size;
   const newU = (db.users || []).filter(u => u.createdAt && inM(u.createdAt)), newC = newU.filter(u => u.role === 'customer').length, newP = newU.filter(u => u.role === 'provider').length;
-  const due = db.orders.reduce((a, o) => a + dueLeft(o), 0), later = done.filter(o => o.pay === 'later').reduce((a, o) => a + o.total, 0);
+  const due = db.orders.reduce((a, o) => a + dueLeft(o), 0), later = done.reduce((a, o) => a + dueLeft(o), 0);
   const isNow = k === mKey(Date.now());
   const tile = (l, v, sub) => `<div class="dt"><span>${l}</span><b class="num">${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   if (!state.dashOpen) return `<button type="button" class="dash-mini" data-act="dashToggle" aria-expanded="false"><span class="dm-ic">${icon('chart')}</span><span class="dm-t"><b>لوحة المؤشرات</b><small>${mLabel(k)} · ${done.length} طلب منفّذ</small></span><b class="num dm-v">${n2(sales)} <small>ر.س</small></b><span class="dm-go">‹</span></button>`;
@@ -2370,8 +2370,8 @@ function dashCard() {
       ${tile('متوسط الطلب', n2(done.length ? sales / done.length : 0), 'ر.س')}
       ${tile('عملاء طلبوا', custs, `+${newC} تسجيل جديد`)}
       ${tile('محلات باعت', shops, `+${newP} محل جديد`)}
-      ${tile('مبيعات آجلة', n2(later), pct(later) + ' من المبيعات')}
-      ${tile('الآجل المستحق الآن', n2(due), 'على كل العملاء')}
+      ${tile('آجل الشهر غير المسدد', n2(later), pct(later) + ' من مبيعات الشهر')}
+      ${tile('كل الآجل المستحق', n2(due), 'على كل العملاء لكل الشهور')}
       ${tile('عمولة المنصة', n2(fee), db.settings.trial ? 'فترة تجريبية' : 'ر.س')}
     ${(() => { const us = db.users || [], cAll = us.filter(u => u.role === 'customer'), pAll = us.filter(u => u.role === 'provider'), pAct = pAll.filter(u => u.status === 'active').length, pPend = pAll.filter(u => u.status === 'pending').length, cour = us.filter(u => u.role === 'courier' && u.status === 'active').length, cAct = new Set(db.orders.filter(o => Date.now() - o.createdAt < 30 * 864e5).map(o => o.customerId)).size;
       return `
