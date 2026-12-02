@@ -331,6 +331,34 @@ details.more[open] summary{margin-bottom:12px}
 .cal-grid .wd{font-size:11px;color:var(--muted);text-align:center;padding:4px 0}
 .cal-grid button{aspect-ratio:1;border:0;border-radius:12px;background:var(--bg);color:var(--ink);font:600 15px var(--font);cursor:pointer}
 .cal-grid button.today{box-shadow:inset 0 0 0 2px #EB8420} .cal-grid button.sel{background:#1D2A4D;color:#fff}
+.dash{background:#1E4B85;color:#fff;border-radius:18px;padding:10px 12px;box-shadow:0 8px 24px rgba(30,75,133,.25);display:flex;flex-direction:column;gap:8px}
+.dash-nav{display:flex;align-items:center;gap:8px} .dash-nav b{flex:1;font-size:14px;text-align:center}
+.dash-nav button{width:32px;height:32px;border-radius:9px;border:0;background:rgba(255,255,255,.12);color:#fff;font:700 16px var(--font);cursor:pointer;flex:none} .dash-nav button:disabled{opacity:.3;cursor:default}
+.dash-nav .dash-close{margin-inline-start:6px;background:rgba(255,255,255,.2)}
+.dash-top{display:flex;flex-direction:column;gap:6px}
+.dash-hero{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:10px} .dash-hero span{font-size:12px;opacity:.8;width:100%} .dash-hero b{font-size:32px;line-height:1.1;font-weight:800} .dash-hero b small{font-size:13px;font-weight:600;opacity:.8} .dash-hero em{font-style:normal;font-size:11px;opacity:.85}
+.dash-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;background:rgba(255,255,255,.1)} .dash-bar i{min-width:4px}
+.dash-legend{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;margin-top:2px}
+.dash-legend>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:11.5px}
+.dash-legend .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .dash-legend .dot{width:9px;height:9px;border-radius:2px} .dash-legend small{opacity:.7} .dash-legend em{display:none}
+.dash-legend b{font-size:11.5px}
+.dash-empty{opacity:.75;font-size:12px;margin:2px 0}
+.dash-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dt{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;gap:0;min-width:0}
+.dt span{font-size:10.5px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .dt b{font-size:17px;font-weight:800;line-height:1.3} .dt small{font-size:9.5px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-list{display:flex;flex-direction:column;gap:8px}
+.ov-mini{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;margin:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.ov-mini .dm-ic,.fold-head .dm-ic{width:38px;height:38px;border-radius:11px;background:var(--bg);display:grid;place-items:center;flex:none;color:#1E4B85}
+.ov-mini .dm-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0} .ov-mini .dm-t small{font-size:12px;color:var(--muted)}
+.ov-mini .dm-v{font-size:17px;white-space:nowrap} .ov-mini .dm-v small{font-size:11px;color:var(--muted)} .ov-mini .dm-go{font-size:20px;color:var(--muted)}
+.fold-head{display:flex;align-items:center;gap:10px;margin-bottom:10px} .fold-head b{flex:1;font-size:16px}
+.fold-x{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 15px var(--font);cursor:pointer}
+.fold-open .card{margin-bottom:0}
+@media (max-height:720px){.dash{gap:6px;padding:8px 10px}.dash-hero b{font-size:24px}.dash-hero span{display:none}.dt{padding:4px 7px}.dt b{font-size:15px}.dt small{display:none}.dash-legend>div{padding:2px 0}.dash-nav button{width:28px;height:28px}}
+.dash-mini{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;margin-bottom:14px;border:0;border-radius:18px;background:#1E4B85;color:#fff;font:inherit;text-align:start;cursor:pointer;box-shadow:0 6px 18px rgba(30,75,133,.22)}
+.dash-mini .dm-ic{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+.dash-mini .dm-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0} .dash-mini .dm-t small{font-size:12px;opacity:.75}
+.dash-mini .dm-v{font-size:19px;white-space:nowrap} .dash-mini .dm-v small{font-size:12px;opacity:.8} .dash-mini .dm-go{font-size:22px;opacity:.7}
 .help-fab{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));inset-inline-start:max(14px,calc(50% - 226px));z-index:21;width:52px;height:52px;border-radius:50%;border:0;background:#EB8420;color:#fff;font:700 26px/1 var(--font);box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer}
 .help-fab:focus-visible{outline:3px solid #1D2A4D;outline-offset:2px}
 .help-langs{display:flex;gap:6px;flex-wrap:wrap} .help-langs button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px/1 var(--font);cursor:pointer} .help-langs button.on{background:#1D2A4D;color:#fff;border-color:#1D2A4D}
@@ -506,7 +534,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.26';
+const APP_VERSION = '3.31';
 const NEED_SERVER = '3.10'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -2309,18 +2337,64 @@ function saveCities(cs, msg) { run('saveCities', { cities: cs }, msg, () => { st
 /* نسخة قابلة للتعديل: كل حي يحمل مفتاحه الحالي (was) عشان السيرفر يحدّث المستخدمين لو تغيّر */
 const cloneCities = () => distEntries(citiesOf()).map(c => ({ name: c.name, districts: c.list.map(x => ({ n: x.n, was: x.k })) }));
 const selCity = cs => cs.find(c => c.name === state.city) || cs[0];
+/* لوحة المؤشرات الشهرية للمنصة (على نمط المصروفات الشهرية) */
+const DASH_COLORS = ['#EC6F76', '#9CC7F5', '#8FDCC8', '#EDB45E', '#B79CF2', '#F2A07B', '#7FB3D5', '#C9D67A', '#E58FB8', '#A0AEC0'];
+const n2 = v => (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+function dashCard() {
+  if (state.dashOpen === undefined) state.dashOpen = lsGet('weshtabi_dash') === '1';
+  const k = state.dashM || mKey(Date.now()), inM = t => mKey(t) === k;
+  const done = db.orders.filter(o => ['delivered', 'closed'].includes(o.status) && inM(o.deliveredAt || o.createdAt));
+  const sales = done.reduce((a, o) => a + o.total, 0), fee = done.reduce((a, o) => a + commFee(o), 0);
+  const prevK = mShift(k, -1), prev = db.orders.filter(o => ['delivered', 'closed'].includes(o.status) && mKey(o.deliveredAt || o.createdAt) === prevK).reduce((a, o) => a + o.total, 0);
+  const chg = prev ? Math.round((sales - prev) / prev * 100) : null;
+  const cats = CATS.map(c => ({ c, v: done.filter(o => o.cat === c.id).reduce((a, o) => a + o.total, 0), n: done.filter(o => o.cat === c.id).length })).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  cats.forEach((x, i) => x.col = DASH_COLORS[i % DASH_COLORS.length]);
+  const pct = v => sales ? (v / sales * 100).toFixed(2) + '%' : '0%';
+  const custs = new Set(done.map(o => o.customerId)).size, shops = new Set(done.map(o => o.providerId)).size;
+  const newU = (db.users || []).filter(u => u.createdAt && inM(u.createdAt)), newC = newU.filter(u => u.role === 'customer').length, newP = newU.filter(u => u.role === 'provider').length;
+  const due = db.orders.reduce((a, o) => a + dueLeft(o), 0), later = done.filter(o => o.pay === 'later').reduce((a, o) => a + o.total, 0);
+  const isNow = k === mKey(Date.now());
+  const tile = (l, v, sub) => `<div class="dt"><span>${l}</span><b class="num">${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  if (!state.dashOpen) return `<button type="button" class="dash-mini" data-act="dashToggle" aria-expanded="false"><span class="dm-ic">${icon('chart')}</span><span class="dm-t"><b>لوحة المؤشرات</b><small>${mLabel(k)} · ${done.length} طلب منفّذ</small></span><b class="num dm-v">${n2(sales)} <small>ر.س</small></b><span class="dm-go">‹</span></button>`;
+  return `<section class="dash">
+    <div class="dash-nav"><button type="button" data-act="dashM" data-k="-1" aria-label="الشهر السابق">›</button><b>${mLabel(k)}</b><button type="button" data-act="dashM" data-k="1" ${isNow ? 'disabled' : ''} aria-label="الشهر التالي">‹</button><button type="button" class="dash-close" data-act="dashToggle" aria-expanded="true" aria-label="إغلاق اللوحة">✕</button></div>
+    <div class="dash-top">
+      <div class="dash-hero"><span>مبيعات المنصة ${isNow ? 'هذا الشهر' : 'في الشهر'}</span><b class="num">${n2(sales)}<small> ر.س</small></b>
+        <em>${chg == null ? 'أول شهر فيه مبيعات' : `${chg >= 0 ? '▲' : '▼'} ${Math.abs(chg)}% عن ${mLabel(prevK)}`}</em></div>
+      <div class="dash-mix">${cats.length ? `<div class="dash-bar">${cats.map(x => `<i style="flex:${x.v};background:${x.col}" title="${x.c.name}"></i>`).join('')}</div>
+        <div class="dash-legend">${cats.map(x => `<div><span class="dot" style="background:${x.col}"></span><span class="nm">${x.c.name} <small>(${x.n})</small></span><b class="num">${n2(x.v)}</b><em class="num">${pct(x.v)}</em></div>`).join('')}</div>`
+        : '<p class="dash-empty">ما فيه مبيعات منفّذة في هذا الشهر.</p>'}</div>
+    </div>
+    <div class="dash-tiles">
+      ${tile('الطلبات المنفّذة', done.length, `${db.orders.filter(o => ACTIVE.includes(o.status)).length} جارية الآن`)}
+      ${tile('متوسط الطلب', n2(done.length ? sales / done.length : 0), 'ر.س')}
+      ${tile('عملاء طلبوا', custs, `+${newC} تسجيل جديد`)}
+      ${tile('محلات باعت', shops, `+${newP} محل جديد`)}
+      ${tile('مبيعات آجلة', n2(later), pct(later) + ' من المبيعات')}
+      ${tile('الآجل المستحق الآن', n2(due), 'على كل العملاء')}
+      ${tile('عمولة المنصة', n2(fee), db.settings.trial ? 'فترة تجريبية' : 'ر.س')}
+    ${(() => { const us = db.users || [], cAll = us.filter(u => u.role === 'customer'), pAll = us.filter(u => u.role === 'provider'), pAct = pAll.filter(u => u.status === 'active').length, pPend = pAll.filter(u => u.status === 'pending').length, cour = us.filter(u => u.role === 'courier' && u.status === 'active').length, cAct = new Set(db.orders.filter(o => Date.now() - o.createdAt < 30 * 864e5).map(o => o.customerId)).size;
+      return `
+      ${tile('طالبو الخدمة', cAll.length, `${cAct} طلبوا آخر 30 يوم`)}
+      ${tile('مقدمو الخدمة', pAct, pPend ? `${pPend} بانتظار الاعتماد` : 'كلهم معتمدون')}
+      ${cour ? tile('المناديب', cour, 'مفعّل') : ''}
+` })()}
+    </div></section>`;
+}
 VIEWS.a_overview = u => {
   const os = db.orders, done = os.filter(o => ['delivered', 'closed'].includes(o.status)), us = db.users || [], s = db.settings;
   const byCat = CATS.map(c => ({ c, n: os.filter(o => o.cat === c.id).length })).filter(x => x.n).sort((a, b) => b.n - a.n), mx = Math.max(1, ...byCat.map(x => x.n));
-  return `${s.trial ? `<div class="note info">${icon('shield', 'sm')} فترة التجربة مفعّلة حتى ${esc(s.trialEnds)}، والعمولة صفر على الطلبات الجديدة.</div>` : ''}
-  <div class="tiles"><div class="tile hl"><span>كل الطلبات</span><b class="num">${os.length}</b><small>${os.filter(o => ACTIVE.includes(o.status)).length} جارية الآن</small></div>
-    <div class="tile"><span>قيمة المنفّذ</span><b class="num">${money(done.reduce((a, o) => a + o.total, 0))}</b><small>${done.length} طلب منتهٍ</small></div>
-    <div class="tile"><span>طالبو الخدمة</span><b class="num">${us.filter(x => x.role === 'customer').length}</b><small>حساب مسجّل</small></div>
-    <div class="tile"><span>مقدمو الخدمة</span><b class="num">${us.filter(x => x.role === 'provider' && x.status === 'active').length}</b><small>${us.filter(x => x.status === 'pending').length} بانتظار الاعتماد</small></div></div>
-  ${commCard(done)}
-  ${settleCard()}
-  ${byCat.length ? card('الطلبات حسب الخدمة', `<div class="hbar">${byCat.map(x => `<div><span>${x.c.name}</span><i style="width:${x.n / mx * 100}%"></i><em>${x.n}</em></div>`).join('')}</div>`) : ''}
-  ${accountCard()}`;
+  if (state.dashOpen === undefined) state.dashOpen = lsGet('weshtabi_dash') === '1';
+  if (state.dashOpen) return dashCard();
+  /* كل قسم شريط صغير؛ يفتح لحاله بملء الشاشة وله زر إغلاق */
+  const mk = mKey(Date.now()), feeM = done.filter(o => mKey(o.deliveredAt || o.createdAt) === mk).reduce((a, o) => a + commFee(o), 0);
+  const fold = (key, ic, title, sub, val, html) => state.ovOpen === key
+    ? `<div class="fold-open"><div class="fold-head"><span class="dm-ic">${icon(ic)}</span><b>${title}</b><button type="button" class="fold-x" data-act="ovOpen" data-k="" aria-label="إغلاق">✕</button></div>${html}</div>`
+    : `<button type="button" class="ov-mini" data-act="ovOpen" data-k="${key}"><span class="dm-ic">${icon(ic)}</span><span class="dm-t"><b>${title}</b><small>${sub}</small></span>${val ? `<b class="num dm-v">${val}</b>` : ''}<span class="dm-go">‹</span></button>`;
+  const secs = { comm: () => fold('comm', 'wallet', 'العمولات', 'يومي · أسبوعي · شهري · سنوي', `${n2(feeM)} <small>ر.س</small>`, commCard(done)), settle: () => fold('settle', 'receipt', 'تسوية العمولات الشهرية', `حسب الشهر · السداد قبل يوم ${dueDayOf()}`, '', settleCard()), acct: () => fold('acct', 'user', 'حسابي', 'الرمز السري وتسجيل الخروج', '', accountCard()) };
+  if (state.ovOpen && secs[state.ovOpen]) return secs[state.ovOpen]();
+  return `${dashCard()}${s.trial ? `<div class="note info">${icon('shield', 'sm')} فترة التجربة مفعّلة حتى ${esc(s.trialEnds)}، والعمولة صفر على الطلبات الجديدة.</div>` : ''}
+  <div class="ov-list">${secs.comm()}${secs.settle()}${secs.acct()}</div>`;
 };
 /* عمولات المنصة: تُحسب عند التسليم، وفق النسب السارية وقت إنشاء الطلب */
 /* التسوية الشهرية للعمولة: عمولة كل شهر تُسدَّد قبل يوم محدد من الشهر التالي */
@@ -2790,6 +2864,9 @@ const ACT = {
     const base = { scope: f ? f.scope.value : cur.scope, from: f ? f.from.value : cur.from, to: f ? f.to.value : cur.to, withDue: f ? f.withDue.checked : cur.withDue };
     state.cleanDraft = { ...base, [s.key]: d.v }; state.clean = null; state.sheet = null; render();
   },
+  ovOpen(d) { state.ovOpen = d.k || null; render(); window.scrollTo(0, 0) },
+  dashToggle() { state.dashOpen = !state.dashOpen; try { lsSet('weshtabi_dash', state.dashOpen ? '1' : '') } catch (e) { } render() },
+  dashM(d) { const k = state.dashM || mKey(Date.now()), n = mShift(k, Number(d.k)); state.dashM = n > mKey(Date.now()) ? mKey(Date.now()) : n; render() },
   helpOpen() { state.sheet = { type: 'help', q: '' }; render() },
   helpLang(d) { state.helpLang = d.k; render() },
   helpQ(d) { state.sheet.q = d.k; render(); $('.sheet')?.scrollTo?.(0, 0) },
