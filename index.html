@@ -346,6 +346,13 @@ details.more[open] summary{margin-bottom:12px}
 .dash-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .dt{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;gap:0;min-width:0}
 .dt span{font-size:10.5px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .dt b{font-size:17px;font-weight:800;line-height:1.3} .dt small{font-size:9.5px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ufilt{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.ufr{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px} .ufr::-webkit-scrollbar{display:none}
+.ufr .chip{white-space:nowrap;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font:600 13px var(--font);cursor:pointer;flex:none}
+.ufr .chip b{display:inline-block;min-width:20px;padding:0 5px;border-radius:999px;background:var(--bg);font-size:11px;margin-inline-start:4px}
+.ufr .chip.on{background:#1D2A4D;color:#fff;border-color:#1D2A4D} .ufr .chip.on b{background:rgba(255,255,255,.2)}
+.tag.r-customer{background:#E3F2FD;color:#1565C0} .tag.r-provider{background:#FFF3E0;color:#C25E00} .tag.r-courier{background:#E8F5E9;color:#2E7D32} .tag.r-staff{background:#F3E5F5;color:#7B1FA2} .tag.r-broker{background:#E0F7FA;color:#00838F} .tag.r-admin{background:#ECEFF1;color:#37474F}
+.pay-sw{display:flex;align-items:center;justify-content:center;gap:14px;padding:12px;border-radius:14px;background:var(--bg);font-size:17px;font-weight:700;margin:6px 0}
 .ov-list{display:flex;flex-direction:column;gap:8px}
 .ov-mini{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;margin:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
 .ov-mini .dm-ic,.fold-head .dm-ic{width:38px;height:38px;border-radius:11px;background:var(--bg);display:grid;place-items:center;flex:none;color:#1E4B85}
@@ -534,8 +541,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.31';
-const NEED_SERVER = '3.10'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.34';
+const NEED_SERVER = '3.11'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -2055,7 +2062,7 @@ function totalsCard(o) {
     ${o.deliveryFee ? `<div class="line"><span>التوصيل</span><span class="num">${money(o.deliveryFee)}</span></div>` : ''}
     <div class="line total"><span>الإجمالي</span><span class="num">${money(o.total)}</span></div>
     ${showComm ? `<div class="line"><span class="muted sm">العمولة</span><span class="muted sm">${o.rates?.trial ? 'مجانية (فترة التجربة)' : `المنصة ${money(f.platform)}${o.brokerId ? ` · المنسّق ${money(f.broker)}` : ''}`}</span></div>` : ''}</div>
-    ${payNote(o, visitOpen)}`);
+    ${payNote(o, visitOpen)}${payChangeBtn(o)}`);
 }
 const canLaterMgmt = () => { const u = me(); return u.role === 'provider' && (!u.staff || u.staff.manager) };
 const custLaterOK = cid => { const u = me(); return u.laterMode === 'chosen' ? (u.laterAllow || []).includes(cid) : !(u.laterBlock || []).includes(cid) };
@@ -2064,6 +2071,28 @@ function custLaterLine(o) {
   const u = me(); if (u.role !== 'provider' || !u.allowLater || !canLaterMgmt() || !o.customerId) return '';
   const ok = custLaterOK(o.customerId);
   return `<div class="later-cust"><span>${icon('wallet', 'xs')} الآجل لـ${esc(o.customerName)}: <b class="${ok ? '' : 'bad-t'}">${ok ? 'مسموح' : 'غير مسموح'}</b></span><button class="link" data-act="laterCust" data-id="${o.customerId}" data-k="${ok ? '' : '1'}">${ok ? 'امنعه' : 'اسمح له'}</button></div>`;
+}
+/* زر «تغيير طريقة الدفع» للعميل (قبل التنفيذ) وللمحل (قبل السداد) */
+function payChangeOK(o) {
+  const u = me(); if (['cancelled', 'rejected'].includes(o.status)) return null;
+  const pre = ['new', 'accepted'].includes(o.status);
+  if (u.role === 'customer' && o.customerId === u.id) {
+    if (!pre) return null;
+    if (o.pay === 'later') return 'now';
+    const p = (db.providers || []).find(x => x.id === o.providerId);
+    return o.payWas !== 'later' && p && p.allowLater ? 'later' : null;
+  }
+  if (u.role === 'provider' && (o.providerId === u.id || (!o.providerId && o.status === 'new'))) {
+    if (o.pay === 'later' && (o.paidAt || o.paidAmt > 0)) return null;
+    if (o.pay === 'later' && pre) return null; /* زر «حوّله للدفع عند الاستلام» ظاهر فوق */
+    return o.pay === 'later' ? 'now' : 'later';
+  }
+  return null;
+}
+function payChangeBtn(o) {
+  const u = me(), to = payChangeOK(o);
+  const note = u.role === 'customer' && o.payWas === 'now' && o.pay === 'later' ? `<div class="note warn">${icon('wallet', 'sm')}<span>حوّل مقدم الخدمة طلبك إلى <b>الدفع الآجل</b>.</span></div>` : '';
+  return note + (to ? `<button class="btn ghost block sm" data-act="sheet" data-type="setPay" data-id="${o.id}">${icon('wallet', 'sm')} تغيير طريقة الدفع إلى ${to === 'later' ? 'آجل' : 'الدفع عند الاستلام'}</button>` : '');
 }
 function payNote(o, visitOpen) {
   const u = me(), ps = payState(o);
@@ -2352,7 +2381,7 @@ function dashCard() {
   const pct = v => sales ? (v / sales * 100).toFixed(2) + '%' : '0%';
   const custs = new Set(done.map(o => o.customerId)).size, shops = new Set(done.map(o => o.providerId)).size;
   const newU = (db.users || []).filter(u => u.createdAt && inM(u.createdAt)), newC = newU.filter(u => u.role === 'customer').length, newP = newU.filter(u => u.role === 'provider').length;
-  const due = db.orders.reduce((a, o) => a + dueLeft(o), 0), later = done.filter(o => o.pay === 'later').reduce((a, o) => a + o.total, 0);
+  const due = db.orders.reduce((a, o) => a + dueLeft(o), 0), later = done.reduce((a, o) => a + dueLeft(o), 0);
   const isNow = k === mKey(Date.now());
   const tile = (l, v, sub) => `<div class="dt"><span>${l}</span><b class="num">${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   if (!state.dashOpen) return `<button type="button" class="dash-mini" data-act="dashToggle" aria-expanded="false"><span class="dm-ic">${icon('chart')}</span><span class="dm-t"><b>لوحة المؤشرات</b><small>${mLabel(k)} · ${done.length} طلب منفّذ</small></span><b class="num dm-v">${n2(sales)} <small>ر.س</small></b><span class="dm-go">‹</span></button>`;
@@ -2370,8 +2399,8 @@ function dashCard() {
       ${tile('متوسط الطلب', n2(done.length ? sales / done.length : 0), 'ر.س')}
       ${tile('عملاء طلبوا', custs, `+${newC} تسجيل جديد`)}
       ${tile('محلات باعت', shops, `+${newP} محل جديد`)}
-      ${tile('مبيعات آجلة', n2(later), pct(later) + ' من المبيعات')}
-      ${tile('الآجل المستحق الآن', n2(due), 'على كل العملاء')}
+      ${tile('آجل الشهر غير المسدد', n2(later), pct(later) + ' من مبيعات الشهر')}
+      ${tile('كل الآجل المستحق', n2(due), 'على كل العملاء لكل الشهور')}
       ${tile('عمولة المنصة', n2(fee), db.settings.trial ? 'فترة تجريبية' : 'ر.س')}
     ${(() => { const us = db.users || [], cAll = us.filter(u => u.role === 'customer'), pAll = us.filter(u => u.role === 'provider'), pAct = pAll.filter(u => u.status === 'active').length, pPend = pAll.filter(u => u.status === 'pending').length, cour = us.filter(u => u.role === 'courier' && u.status === 'active').length, cAct = new Set(db.orders.filter(o => Date.now() - o.createdAt < 30 * 864e5).map(o => o.customerId)).size;
       return `
@@ -2454,7 +2483,20 @@ function commCard(done) {
 }
 VIEWS.a_users = u => {
   const all = (db.users || []).filter(x => x.id !== u.id).sort((a, b) => b.createdAt - a.createdAt), pend = all.filter(x => x.status === 'pending');
-  const k = state.sub.a_users, list = k === 'pending' ? pend : all;
+  const k = state.sub.a_users;
+  /* فرز حسب النوع والمدينة والحي */
+  const grp = x => x.role === 'staff' ? 'staff' : x.role === 'admin' ? 'admin' : x.role;
+  const dOf = x => x.role === 'provider' ? (x.districts || []) : x.role === 'staff' ? ((all.find(p => p.id === x.shopId) || {}).districts || []) : [x.district || (x.address && x.address.district) || ''].filter(Boolean);
+  const UR = state.uRole || '', UC = state.uCity || '', UD = state.uDist || '';
+  const cityOK = x => !UC || dOf(x).some(d => cityOfDist(d) === UC), distOK = x => !UD || dOf(x).includes(UD);
+  const base = (k === 'pending' ? pend : all).filter(x => cityOK(x) && distOK(x));
+  const list = base.filter(x => !UR || grp(x) === UR);
+  const roles = [['', 'الكل'], ['customer', 'طالبو الخدمة'], ['provider', 'مقدمو الخدمة'], ['courier', 'المناديب'], ['staff', 'موظفو المحلات'], ['broker', 'المنسّقون'], ['admin', 'الإدارة']].map(([r, l]) => [r, l, r ? base.filter(x => grp(x) === r).length : base.length]).filter(([r, , n]) => !r || n);
+  const cs = distEntries(citiesOf()).filter(c => c.list.length), selC = cs.find(c => c.name === UC);
+  const filt = `<div class="ufilt"><div class="chips ufr">${roles.map(([r, l, n]) => `<button type="button" class="chip ${UR === r ? 'on' : ''}" data-act="uFilt" data-k="role" data-v="${r}">${l} <b>${n}</b></button>`).join('')}</div>
+    ${cs.length ? `<div class="row2"><label class="fld" for="uf-c"><span>المدينة</span><select id="uf-c" data-act-sel="city"><option value="">كل المدن</option>${cs.map(c => `<option ${c.name === UC ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="fld" for="uf-d"><span>الحي</span><select id="uf-d" data-act-sel="dist" ${selC ? '' : 'disabled'}><option value="">${selC ? 'كل الأحياء' : 'اختر المدينة أول'}</option>${selC ? selC.list.map(x => `<option value="${esc(x.k)}" ${x.k === UD ? 'selected' : ''}>${esc(x.n)}</option>`).join('') : ''}</select></label></div>` : ''}</div>`;
+  const locOf = x => { const ds = dOf(x); return ds.length ? `${esc(cityOfDist(ds[0]) || '')} · ${ds.map(d => esc(distLabel(d))).join('، ')}` : '' };
   const row = x => {
     const acts = [];
     acts.push(EXT.userTop(x));
@@ -2471,10 +2513,10 @@ VIEWS.a_users = u => {
       acts.push(`<div class="chips">${b.join('')}</div>`);
     }
     const st = { active: 'good', pending: 'info', blocked: 'bad', rejected: 'bad' }[x.status];
-    return `<div class="card" data-s="${esc(norm(x.name + ' ' + x.phone))}"><div class="ohead-top"><div><b>${esc(x.name)}</b>${(() => { const d = (db.orders || []).filter(o => dueLeft(o) > 0 && (o.customerId === x.id || o.providerId === x.id)), t = d.reduce((s, o) => s + dueLeft(o), 0); return d.length ? ` <span class="tag bad">${x.role === 'customer' ? 'عليه' : 'له'} آجل ${money(t)}</span>` : '' })()}<p class="muted sm">${ROLE[roleKey(x)]}${x.role === 'staff' ? ` · ${esc(((db.users || []).find(y => y.id === x.shopId) || {}).name || '')}` : ''}${x.ref ? ` · جا عن طريق ${esc(((db.users || []).find(y => y.id === x.ref) || {}).name || 'محل')}` : ''}${x.role === 'provider' ? ` · ${catNames(x)} · ${x.districts.map(esc).join('، ')}` : x.district ? ` · حي ${esc(x.district)}` : ''}${x.vehicle ? ` · ${esc(x.vehicle)}` : ''}</p>
+    return `<div class="card" data-s="${esc(norm(x.name + ' ' + x.phone))}"><div class="ohead-top"><div><b>${esc(x.name)}</b>${(() => { const d = (db.orders || []).filter(o => dueLeft(o) > 0 && (o.customerId === x.id || o.providerId === x.id)), t = d.reduce((s, o) => s + dueLeft(o), 0); return d.length ? ` <span class="tag bad">${x.role === 'customer' ? 'عليه' : 'له'} آجل ${money(t)}</span>` : '' })()}<p class="muted sm"><span class="tag r-${grp(x)}">${ROLE[roleKey(x)] || x.role}</span>${x.role === 'staff' ? ` · ${esc(((db.users || []).find(y => y.id === x.shopId) || {}).name || '')}` : ''}${x.ref ? ` · جا عن طريق ${esc(((db.users || []).find(y => y.id === x.ref) || {}).name || 'محل')}` : ''}${x.role === 'provider' ? ` · ${catNames(x)}` : ''}${locOf(x) ? ` · ${icon('pin', 'xs')} ${locOf(x)}` : ''}${x.vehicle ? ` · ${esc(x.vehicle)}` : ''}</p>
       <p class="muted xs">${phone(x.phone)} · ${ago(x.createdAt)}${x.locked ? ' · <b style="color:var(--bad)">مقفل بعد محاولات خاطئة</b>' : ''}</p></div><span class="pill t-${st}">${STATUS_U[x.status]}</span></div>${acts.join('')}</div>`;
   };
-  return seg('a_users', [['pending', 'بانتظار الاعتماد', pend.length], ['all', 'الكل', 0]]) +
+  return seg('a_users', [['pending', 'بانتظار الاعتماد', pend.length], ['all', 'الكل', 0]]) + filt +
     (list.length ? `<div data-filter-root="users" class="stack"><label class="search" for="f-users">${icon('search', 'sm')}<input id="f-users" data-filter="users" value="${esc(state.filters.users || '')}" placeholder="ابحث بالاسم أو الجوال" autocomplete="off" aria-label="بحث"></label><div class="list">${list.map(row).join('')}</div><div class="empty fempty" hidden>ما فيه نتائج.</div></div>`
       : empty(k === 'pending' ? 'ما فيه طلبات انضمام تنتظر الاعتماد.' : 'ما فيه مستخدمون بعد.'));
 };
@@ -2789,6 +2831,13 @@ function sheetHtml() {
   if (s.type === 'cal') h = calSheet(s);
   if (s.type === 'img') h = `<div class="img-view"><img src="${s.src}" alt="${esc(s.name)}"></div><h2 style="margin:10px 0 0">${esc(s.name)}</h2><p class="num" style="margin:0">${money(s.price)}</p><button class="btn ghost block" data-act="close">إغلاق</button>`;
   if (s.type === 'stmt') h = stmtSheet(s);
+  if (s.type === 'setPay') { const o = O(s.id), to = o && payChangeOK(o), u = me(), done = o && ['delivered', 'closed'].includes(o.status);
+    const why = !o || !to ? 'ما يمكن تغيير طريقة الدفع لهذا الطلب الحين.'
+      : u.role === 'customer' ? (to === 'later' ? 'يصير الطلب آجلاً، وينسجل المبلغ على حسابك عند المحل بعد التسليم.' : 'تدفع المبلغ للمحل وقت الاستلام.') + ' ويوصل المحل تنبيه بالتغيير.'
+      : to === 'later' ? (done ? `ما استلمت المبلغ؟ ينسجل <b>${money(o.total)}</b> على حساب ${esc(o.customerName)} كآجل غير مسدد، ويطلع في كشف حسابه.` : `يصير الطلب آجلاً، وبعد التسليم ينسجل المبلغ على حساب ${esc(o.customerName)}.`)
+      : (done ? `استلمت المبلغ؟ يُعتبر الطلب <b>مدفوعاً عند الاستلام</b>، وينشال من الآجل على ${esc(o.customerName)}.` : 'يدفع العميل المبلغ وقت الاستلام، ويوصله تنبيه بالتغيير.');
+    h = `<h2>تغيير طريقة الدفع · طلب #${s.id}</h2>${o ? `<div class="pay-sw"><span class="${o.pay === 'later' ? 'bad-t' : ''}">${o.pay === 'later' ? 'آجل' : 'عند الاستلام'}</span><b>←</b><span class="${to === 'later' ? 'bad-t' : 'good-t'}">${to === 'later' ? 'آجل' : 'عند الاستلام'}</span></div>` : ''}
+      <p class="muted sm">${why}</p>${to ? `<button class="btn dark block" data-act="doSetPay" data-id="${s.id}" data-k="${to}">تأكيد التغيير</button>` : ''}<button class="btn ghost block" data-act="close">تراجع</button>`; }
   if (s.type === 'toCOD') { const o = O(s.id); h = `<h2>تحويل الدفع · طلب #${s.id}</h2><p class="muted sm">يتحوّل الطلب من <b style="color:var(--bad)">آجل</b> إلى <b>الدفع عند الاستلام</b>، ويوصل ${esc(o?.customerName || 'العميل')} تنبيه بالتغيير، ويقدر يلغي الطلب إذا ما ناسبه.</p>
       ${canLaterMgmt() ? `<label class="toggle-row" for="cod-block" style="margin:4px 0 10px"><span><b>وامنع الآجل عن هذا العميل</b><small class="muted">طلباته الجاية منك تكون بالدفع عند الاستلام فقط، وما يطلع له خيار الآجل</small></span><input type="checkbox" id="cod-block" ${s.block ? 'checked' : ''} data-act="codBlock"></label>` : ''}
       <button class="btn dark block" data-act="doCOD" data-id="${s.id}">حوّله للدفع عند الاستلام</button><button class="btn ghost block" data-act="close">تراجع</button>`; }
@@ -2864,6 +2913,7 @@ const ACT = {
     const base = { scope: f ? f.scope.value : cur.scope, from: f ? f.from.value : cur.from, to: f ? f.to.value : cur.to, withDue: f ? f.withDue.checked : cur.withDue };
     state.cleanDraft = { ...base, [s.key]: d.v }; state.clean = null; state.sheet = null; render();
   },
+  uFilt(d) { state.uRole = d.v; render() },
   ovOpen(d) { state.ovOpen = d.k || null; render(); window.scrollTo(0, 0) },
   dashToggle() { state.dashOpen = !state.dashOpen; try { lsSet('weshtabi_dash', state.dashOpen ? '1' : '') } catch (e) { } render() },
   dashM(d) { const k = state.dashM || mKey(Date.now()), n = mShift(k, Number(d.k)); state.dashM = n > mKey(Date.now()) ? mKey(Date.now()) : n; render() },
@@ -2885,6 +2935,7 @@ const ACT = {
     run('importLedger', { customerId: L.cid, providerId: L.pid, title: L.title, pay: L.later ? 'later' : 'now', entries: P.entries.map(e => ({ date: e.date, amount: e.amount })) },
       r => `تم تسجيل ${plural(r.count, 'عملية واحدة', 'عمليتين', 'عمليات')} بمجموع ${money(r.total)}`, () => { state.sheet = null; state.led.text = '' });
   },
+  doSetPay(d) { run('setPay', { id: Number(d.id), pay: d.k }, d.k === 'later' ? 'صارت طريقة الدفع آجل' : 'صارت طريقة الدفع عند الاستلام', () => { state.sheet = null }) },
   codBlock() { state.sheet.block = !state.sheet.block; render() },
   doCOD(d) { const blk = !!state.sheet.block; run('toCOD', { id: Number(d.id), block: blk }, blk ? 'تحوّل للدفع عند الاستلام، وانمنع الآجل عن العميل' : 'تحوّل الطلب للدفع عند الاستلام', () => { state.sheet = null }) },
   laterCust(d) { const ok = !!d.k; run('setLaterCust', { cid: d.id, ok }, ok ? 'صار الآجل مسموحاً لهذا العميل' : 'انمنع الآجل عن هذا العميل') },
@@ -3071,6 +3122,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.dataset.clean && state.clean) { const id = +e.target.dataset.clean; e.target.checked ? state.clean.sel.add(id) : state.clean.sel.delete(id); const sc = $('.clist')?.scrollTop; render(); const l = $('.clist'); if (l) l.scrollTop = sc; return }
   if (/^cl-/.test(e.target.id)) { const f = e.target.form, fd = new FormData(f); state.cleanDraft = { scope: fd.get('scope'), from: fd.get('from'), to: fd.get('to'), withDue: fd.get('withDue') === 'on' }; state.clean = null; render(); return }
+  if (e.target.id === 'uf-c') { state.uCity = e.target.value; state.uDist = ''; render(); return }
+  if (e.target.id === 'uf-d') { state.uDist = e.target.value; render(); return }
   if (e.target.id === 'rp-m') { const amt = $('#rp-amt')?.value || ''; state.payMethod = e.target.value; render(); const i = $('#rp-amt'); if (i) i.value = amt; if (state.payMethod === 'أخرى') $('#rp-note')?.focus(); return }
   if (e.target.id === 'eu-role') { state.euDraft = { name: $('#eu-name').value, phone: $('#eu-phone').value }; state.euRole = e.target.value; render(); return }
   const t = e.target;
