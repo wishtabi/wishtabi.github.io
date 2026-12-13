@@ -541,7 +541,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.34';
+const APP_VERSION = '3.35';
 const NEED_SERVER = '3.11'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -2083,9 +2083,9 @@ function payChangeOK(o) {
     return o.payWas !== 'later' && p && p.allowLater ? 'later' : null;
   }
   if (u.role === 'provider' && (o.providerId === u.id || (!o.providerId && o.status === 'new'))) {
-    if (o.pay === 'later' && (o.paidAt || o.paidAmt > 0)) return null;
-    if (o.pay === 'later' && pre) return null; /* زر «حوّله للدفع عند الاستلام» ظاهر فوق */
-    return o.pay === 'later' ? 'now' : 'later';
+    /* الآجل: قبل التنفيذ فيه زر «حوّله للدفع عند الاستلام»، وبعد التسليم زر «استلمت المبلغ» */
+    if (o.pay === 'later') return pre || ['delivered', 'closed'].includes(o.status) || o.paidAt || o.paidAmt > 0 ? null : 'now';
+    return 'later';
   }
   return null;
 }
@@ -2107,7 +2107,7 @@ function payNote(o, visitOpen) {
   if (o.pay === 'later') {
     if (ps === 'paid') return `<div class="note">${icon('wallet', 'sm')} كان الدفع آجلاً، وتم السداد ${o.paidAt ? dtText(o.paidAt) : ''}.</div>`;
     const canMark = ['delivered', 'closed'].includes(o.status) && ((u.role === 'provider' && o.providerId === u.id) || u.role === 'admin');
-    return `${u.role === 'provider' && o.providerId === u.id ? custLaterLine(o) : ''}<div class="note bad">${icon('wallet', 'sm')}<span>الدفع آجل${['delivered', 'closed'].includes(o.status) ? (o.paidAmt > 0 ? ` · مدفوع ${money(o.paidAmt)} من ${money(o.total)}، المتبقي <b>${money(o.total - o.paidAmt)}</b>` : ` · المبلغ ${money(o.total)} لم يُسدَّد بعد`) : ' · يُسدَّد لاحقاً'}.</span></div>${canMark ? `<button class="btn primary block" data-act="markPaid" data-id="${o.id}">${icon('check', 'sm')} تم سداد هذا الطلب · ${money(o.total - (o.paidAmt || 0))}</button>` : ''}${['delivered', 'closed'].includes(o.status) && (u.role !== 'provider' || o.providerId === u.id) ? `<button class="btn ghost block sm" data-act="stmt" data-cid="${o.customerId}" data-pid="${o.providerId}">${icon('receipt', 'sm')} كشف الحساب${u.role === 'customer' ? ' مع المحل' : ' للعميل'}</button>` : ''}`;
+    return `${u.role === 'provider' && o.providerId === u.id ? custLaterLine(o) : ''}<div class="note bad">${icon('wallet', 'sm')}<span>الدفع آجل${['delivered', 'closed'].includes(o.status) ? (o.paidAmt > 0 ? ` · مدفوع ${money(o.paidAmt)} من ${money(o.total)}، المتبقي <b>${money(o.total - o.paidAmt)}</b>` : ` · المبلغ ${money(o.total)} لم يُسدَّد بعد`) : ' · يُسدَّد لاحقاً'}.</span></div>${canMark ? `<button class="btn primary block" data-act="markPaid" data-id="${o.id}">${icon('check', 'sm')} استلمت المبلغ · سجّل سداد ${money(o.total - (o.paidAmt || 0))}</button>` : ''}${['delivered', 'closed'].includes(o.status) && (u.role !== 'provider' || o.providerId === u.id) ? `<button class="btn ghost block sm" data-act="stmt" data-cid="${o.customerId}" data-pid="${o.providerId}">${icon('receipt', 'sm')} كشف الحساب${u.role === 'customer' ? ' مع المحل' : ' للعميل'}</button>` : ''}`;
   }
   return `<div class="note">${icon('wallet', 'sm')} ${visitOpen ? 'السعر النهائي يتفق عليه الفني معك في الموقع، والدفع بعد التنفيذ.' : ['delivered', 'closed'].includes(o.status) ? 'تم الدفع عند الاستلام.' : `الدفع عند الاستلام${o.needsCourier ? '، ويحصّله المندوب' : ''}.`}</div>`;
 }
