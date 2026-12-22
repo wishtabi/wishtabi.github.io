@@ -258,7 +258,7 @@ details.log summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--mu
 .log ol{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;border-inline-start:2px solid var(--line);padding-inline-start:12px}
 .log li{font-size:13.5px}
 .log li span{display:block;font-size:12px;color:var(--muted)}
-.stars{display:flex;gap:6px;direction:ltr;justify-content:flex-end}
+.stars{display:flex;gap:6px;direction:rtl;justify-content:flex-start}
 .stars button{background:none;border:0;padding:2px;color:var(--line)}
 .stars button.on{color:var(--accent)}
 .stars .ic{width:32px;height:32px}
@@ -550,7 +550,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.38';
+const APP_VERSION = '3.39';
 const NEED_SERVER = '3.11'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
