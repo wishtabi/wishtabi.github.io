@@ -258,7 +258,7 @@ details.log summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--mu
 .log ol{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;border-inline-start:2px solid var(--line);padding-inline-start:12px}
 .log li{font-size:13.5px}
 .log li span{display:block;font-size:12px;color:var(--muted)}
-.stars{display:flex;gap:6px;direction:ltr;justify-content:flex-end}
+.stars{display:flex;gap:6px;direction:rtl;justify-content:flex-start}
 .stars button{background:none;border:0;padding:2px;color:var(--line)}
 .stars button.on{color:var(--accent)}
 .stars .ic{width:32px;height:32px}
@@ -485,6 +485,15 @@ details.more[open] summary{margin-bottom:12px}
 .iconbtn.light{background:var(--bg);color:var(--ink)}
 .stars span{color:var(--line)} .stars span.on{color:var(--accent)}
 .stars.ro{justify-content:flex-start}
+.ocard-qw{position:relative} .ocard-qw>.ocard{padding-bottom:62px}
+.qrate{position:absolute;inset-inline:14px;bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.qr-l{font-size:13px;font-weight:700;color:var(--accent)}
+.qr-s{display:flex;direction:rtl;gap:2px}
+.qr-st{background:none;border:0;padding:4px;color:#C9CED8;cursor:pointer;border-radius:8px;display:grid;place-items:center}
+.qr-st .ic{width:28px;height:28px;fill:none;transition:color .1s,fill .1s}
+.qr-s:hover .qr-st{color:var(--accent)} .qr-s:hover .qr-st .ic{fill:currentColor}
+.qr-s .qr-st:hover~.qr-st{color:#C9CED8} .qr-s .qr-st:hover~.qr-st .ic{fill:none}
+.qrate.in{position:static;margin-top:10px;padding-top:0;border:0} .qr-st:active{transform:scale(.9)} .qr-st:focus-visible{outline:2px solid var(--accent)}
 input:disabled{opacity:.7}
 .trx{display:block}
 details.orig{margin-top:4px}
@@ -541,7 +550,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.35';
+const APP_VERSION = '3.39';
 const NEED_SERVER = '3.11'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -1736,15 +1745,18 @@ function orderCard(o) {
   }
   if (o.editedAt && ['new', 'accepted'].includes(o.status)) tags.push(`<span class="tag ${u.role === 'customer' ? '' : 'accent'}">${u.role === 'customer' ? 'عدّلته' : 'عدّله العميل'}</span>`);
   if (availTask(o)) tags.push('<span class="tag accent">بانتظار مندوب</span>');
-  if (o.status === 'delivered' && u.role === 'customer') tags.push('<span class="tag accent">قيّم الخدمة</span>');
+  const qrate = o.status === 'delivered' && u.role === 'customer' && String(o.customerId) === String(u.id);
   if (o.brokerId && u.role !== 'customer') tags.push('<span class="tag">عبر منسّق</span>');
   const pt = payTag(o), amt = o.total || o.subtotal;
-  return `<button class="ocard t-${ST[o.status].t}${isDue(o) ? ' due' : ''}" data-act="open" data-v="order" data-id="${o.id}">
+  const card = `<button class="ocard t-${ST[o.status].t}${isDue(o) ? ' due' : ''}" data-act="open" data-v="order" data-id="${o.id}">
     <span class="ocard-top"><span class="ocard-title"><span class="ocat">${icon(cat.icon, 'sm')}</span><b>${esc(title)}</b></span>${pill(o)}</span>
     ${o.status === 'new' && sum ? `<span class="ocard-sum one" dir="auto">${esc(sum)}</span>` : ''}
     <span class="orow"><span class="num">${dtText(o.createdAt)}</span><span class="amt">${pt}${amt ? `<b class="num">${money(amt)}</b>` : ''}</span></span>
     ${tags.length ? `<span class="tags">${tags.join('')}</span>` : ''}</button>`;
+  /* النجوم خارج زر البطاقة (زر داخل زر ما يشتغل)، وتظهر كأنها جزء منها. من اليمين: 1 ← 5 */
+  return qrate ? `<div class="ocard-qw">${card}<div class="qrate"><span class="qr-l">قيّم الخدمة:</span>${qrStars(o.id)}</div></div>` : card;
 }
+const qrStars = id => `<span class="qr-s" role="radiogroup" aria-label="قيّم من 1 إلى 5">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="qr-st" data-act="quickRate" data-id="${id}" data-k="${n}" aria-label="${n} من 5">${icon('star')}</button>`).join('')}</span>`;
 const favBtn = (p, big) => me().role !== 'customer' ? '' : big
   ? `<button class="btn ${isFav(p.id) ? 'favon' : 'ghost'} sm" data-act="fav" data-id="${p.id}" aria-pressed="${isFav(p.id)}">${icon('star', 'sm')} ${isFav(p.id) ? 'في مفضلتك' : 'أضف للمفضلة'}</button>`
   : `<button class="fav ${isFav(p.id) ? 'on' : ''}" data-act="fav" data-id="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}: ${esc(p.name)}">${icon('star')}</button>`;
@@ -2146,10 +2158,9 @@ function actionsCard(o) {
 }
 function ratingCard(o) {
   const u = me();
-  if (o.status === 'delivered' && u.id === o.customerId) {
-    return card(`كيف كانت خدمة ${esc(o.providerName)}؟`, `<div class="stars" role="radiogroup" aria-label="التقييم">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${n <= state.rate ? 'on' : ''}" data-act="star" data-n="${n}" role="radio" aria-checked="${n === state.rate}" aria-label="${n} من 5">${icon('star')}</button>`).join('')}</div>
-      <textarea id="rate-text" data-bind="state.rateText" rows="2" placeholder="كلمة عن الخدمة (اختياري)">${esc(state.rateText)}</textarea>
-      <button class="btn primary block" data-act="rate" data-id="${o.id}">أرسل التقييم</button>`);
+  if (o.status === 'delivered' && String(u.id) === String(o.customerId)) {
+    return card(`كيف كانت خدمة ${esc(o.providerName)}؟`, `<textarea id="rate-text" data-bind="state.rateText" rows="2" placeholder="كلمة عن الخدمة (اختياري)">${esc(state.rateText)}</textarea>
+      <div class="qrate in"><span class="qr-l">اضغط النجوم للتقييم:</span>${qrStars(o.id)}</div>`);
   }
   if (o.rating) return card('التقييم', `<div class="stars ro">${[1, 2, 3, 4, 5].map(n => `<span class="${n <= o.rating.stars ? 'on' : ''}">${icon('star')}</span>`).join('')}</div>${o.rating.comment ? `<div class="sm">${showTr(o.rating.comment, o.ratingTr)}</div>` : ''}`);
   return '';
@@ -3083,6 +3094,7 @@ const ACT = {
   complete(d) { run('complete', { id: d.id }, O(d.id)?.pay === 'later' ? 'تم تسجيل التسليم، والمبلغ آجل' : 'تم تسجيل التسليم والتحصيل') },
   openToAll(d) { run('openToAll', { id: d.id }, 'عمّمت الطلب على كل مقدمي الخدمة في الحي') },
   star(d) { state.rate = +d.n; render() },
+  quickRate(d) { const n = Number(d.k), c = (state.rateText || '').trim(); document.querySelectorAll('.qr-s').forEach(x => x.style.pointerEvents = 'none'); run('rate', { id: Number(d.id), stars: n, comment: c }, `شكراً، قيّمت ${n} من 5 ${'★'.repeat(n)}`, () => { state.rateText = '' }) },
   rate(d) { run('rate', { id: d.id, stars: state.rate, comment: state.rateText.trim() }, 'شكراً على تقييمك', () => { state.rateText = '' }) },
   pickReason(d) { state.sheet.reason = d.r; render() },
   doCancel() { const id = state.sheet.id, reason = state.sheet.reason; run('cancel', { id, reason }, 'أُلغي الطلب', () => { state.sheet = null }) },
