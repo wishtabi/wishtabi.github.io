@@ -485,14 +485,15 @@ details.more[open] summary{margin-bottom:12px}
 .iconbtn.light{background:var(--bg);color:var(--ink)}
 .stars span{color:var(--line)} .stars span.on{color:var(--accent)}
 .stars.ro{justify-content:flex-start}
-.qrate{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);width:100%}
+.ocard-qw{position:relative} .ocard-qw>.ocard{padding-bottom:62px}
+.qrate{position:absolute;inset-inline:14px;bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--line)}
 .qr-l{font-size:13px;font-weight:700;color:var(--accent)}
-.qr-s{display:flex;direction:ltr;gap:2px}
-.qr-st{padding:4px;color:var(--line);cursor:pointer;border-radius:8px;display:grid;place-items:center}
-.qr-st .ic{width:28px;height:28px}
-.qr-s:hover .qr-st{color:var(--accent)} .qr-s .qr-st:hover~.qr-st{color:var(--line)}
-.qr-s:hover .qr-st .ic{fill:currentColor} .qr-s .qr-st:hover~.qr-st .ic{fill:none}
-.qr-st:focus-visible{outline:2px solid var(--accent)}
+.qr-s{display:flex;direction:rtl;gap:2px}
+.qr-st{background:none;border:0;padding:4px;color:#C9CED8;cursor:pointer;border-radius:8px;display:grid;place-items:center}
+.qr-st .ic{width:28px;height:28px;fill:none;transition:color .1s,fill .1s}
+.qr-s:hover .qr-st{color:var(--accent)} .qr-s:hover .qr-st .ic{fill:currentColor}
+.qr-s .qr-st:hover~.qr-st{color:#C9CED8} .qr-s .qr-st:hover~.qr-st .ic{fill:none}
+.qr-st:active{transform:scale(.9)} .qr-st:focus-visible{outline:2px solid var(--accent)}
 input:disabled{opacity:.7}
 .trx{display:block}
 details.orig{margin-top:4px}
@@ -549,7 +550,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.36';
+const APP_VERSION = '3.37';
 const NEED_SERVER = '3.11'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -1747,12 +1748,13 @@ function orderCard(o) {
   const qrate = o.status === 'delivered' && u.role === 'customer' && o.customerId === u.id;
   if (o.brokerId && u.role !== 'customer') tags.push('<span class="tag">عبر منسّق</span>');
   const pt = payTag(o), amt = o.total || o.subtotal;
-  return `<button class="ocard t-${ST[o.status].t}${isDue(o) ? ' due' : ''}" data-act="open" data-v="order" data-id="${o.id}">
+  const card = `<button class="ocard t-${ST[o.status].t}${isDue(o) ? ' due' : ''}" data-act="open" data-v="order" data-id="${o.id}">
     <span class="ocard-top"><span class="ocard-title"><span class="ocat">${icon(cat.icon, 'sm')}</span><b>${esc(title)}</b></span>${pill(o)}</span>
     ${o.status === 'new' && sum ? `<span class="ocard-sum one" dir="auto">${esc(sum)}</span>` : ''}
     <span class="orow"><span class="num">${dtText(o.createdAt)}</span><span class="amt">${pt}${amt ? `<b class="num">${money(amt)}</b>` : ''}</span></span>
-    ${tags.length ? `<span class="tags">${tags.join('')}</span>` : ''}
-    ${qrate ? `<span class="qrate"><span class="qr-l">قيّم الخدمة:</span><span class="qr-s" role="radiogroup" aria-label="قيّم من 1 إلى 5">${[1, 2, 3, 4, 5].map(n => `<span role="radio" tabindex="0" class="qr-st" data-act="quickRate" data-id="${o.id}" data-k="${n}" aria-label="${n} من 5">${icon('star')}</span>`).join('')}</span></span>` : ''}</button>`;
+    ${tags.length ? `<span class="tags">${tags.join('')}</span>` : ''}</button>`;
+  /* النجوم خارج زر البطاقة (زر داخل زر ما يشتغل)، وتظهر كأنها جزء منها. من اليمين: 1 ← 5 */
+  return qrate ? `<div class="ocard-qw">${card}<div class="qrate"><span class="qr-l">قيّم الخدمة:</span><span class="qr-s" role="radiogroup" aria-label="قيّم من 1 إلى 5">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="qr-st" data-act="quickRate" data-id="${o.id}" data-k="${n}" aria-label="${n} من 5">${icon('star')}</button>`).join('')}</span></div></div>` : card;
 }
 const favBtn = (p, big) => me().role !== 'customer' ? '' : big
   ? `<button class="btn ${isFav(p.id) ? 'favon' : 'ghost'} sm" data-act="fav" data-id="${p.id}" aria-pressed="${isFav(p.id)}">${icon('star', 'sm')} ${isFav(p.id) ? 'في مفضلتك' : 'أضف للمفضلة'}</button>`
