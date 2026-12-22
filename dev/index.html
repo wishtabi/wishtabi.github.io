@@ -485,6 +485,8 @@ details.more[open] summary{margin-bottom:12px}
 .iconbtn.light{background:var(--bg);color:var(--ink)}
 .stars span{color:var(--line)} .stars span.on{color:var(--accent)}
 .stars.ro{justify-content:flex-start}
+.share-prev{max-height:52vh;overflow:auto;border-radius:14px;border:1px solid var(--line);background:#F5F6FA;margin:4px 0 6px}
+.share-prev img{display:block;width:100%;height:auto}
 .ocard-qw{position:relative} .ocard-qw>.ocard{padding-bottom:62px}
 .qrate{position:absolute;inset-inline:14px;bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--line)}
 .qr-l{font-size:13px;font-weight:700;color:var(--accent)}
@@ -550,7 +552,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.40';
+const APP_VERSION = '3.41';
 const NEED_SERVER = '3.11'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -600,6 +602,7 @@ const IC={
   star:'<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/>',
   swap:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
   send:'<path d="M3 12l18-8-6 18-3-7z"/>',
+  download:'<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
@@ -2245,6 +2248,7 @@ VIEWS.p_income = u => {
     <div class="tile"><span>تقييمك</span><b class="num">${u.ratingCount ? avg(u).toFixed(1) : '—'}</b><small>من ${u.ratingCount} تقييم</small></div>
     <div class="tile"><span>العمولة المستحقة</span><b class="num">${money(comm)}</b><small>${db.settings.trial ? 'مجانية في التجربة' : 'للمنصة والمنسّق'}</small></div></div>
     ${due.some(o => dueLeft(o) > 0) ? `<section class="duebox"><h3>${icon('wallet', 'sm')} مبالغ آجلة على العملاء: <span class="num">${money(due.reduce((s, o) => s + dueLeft(o), 0))}</span></h3><div class="lines">${groupBy(due.filter(o => dueLeft(o) > 0), o => o.customerId).map(([cid, a]) => `<button class="line" data-act="stmt" data-cid="${cid}" data-pid="${u.id}"><span>${esc(a[0].customerName)} <span class="muted">(${plural(a.length, 'طلب', 'طلبان', 'طلبات')})</span></span><b class="num">${money(a.reduce((s, o) => s + dueLeft(o), 0))} ›</b></button>`).join('')}</div><p class="xs" style="margin:8px 0 0">اضغط على العميل تفتح كشف حسابه، ومنه تستلم دفعة كاملة أو جزئية.</p></section>` : ''}
+    ${mine.some(o => o.pay === 'later') || db.orders.some(o => o.providerId === u.id && o.pay === 'later') ? `<button class="btn ghost block" data-act="laterAll">${icon('receipt', 'sm')} كشوفات وتقارير الآجل</button>` : ''}
     ${provCommCard(u)}
     ${(db.staff || []).length ? seg('incBy', [['cust', 'حسب العميل'], ['staff', 'حسب الموظف']]) : ''}
     <section><div class="sec-h"><h2>الطلبات المنتهية ${state.sub.incBy === 'staff' && (db.staff || []).length ? 'حسب الموظف' : 'حسب العميل'}</h2></div>${state.sub.incBy === 'staff' && (db.staff || []).length
@@ -2554,6 +2558,72 @@ function stmtData(cid, pid) {
   const left = db.orders.filter(o => o.customerId === cid && o.providerId === pid).reduce((s, o) => s + dueLeft(o), 0);
   return { rows, left: Math.round(left * 100) / 100 };
 }
+/* حسابات الآجل لكل عملاء المحل (المسدَّد وغير المسدَّد) */
+function laterAccounts(pid) {
+  const ids = [...new Set(db.orders.filter(o => o.providerId === pid && o.pay === 'later' && ['delivered', 'closed'].includes(o.status)).map(o => o.customerId))];
+  return ids.map(cid => {
+    const os = db.orders.filter(o => o.customerId === cid && o.providerId === pid && o.pay === 'later' && ['delivered', 'closed'].includes(o.status));
+    const tot = os.reduce((s2, o) => s2 + o.total, 0), left = Math.round(os.reduce((s2, o) => s2 + dueLeft(o), 0) * 100) / 100;
+    const last = Math.max(...os.map(o => o.deliveredAt || o.createdAt));
+    return { cid, name: os[0].customerName || (db.users || []).find(x => x.id === cid)?.name || '', count: os.length, tot, left, paid: Math.round((tot - left) * 100) / 100, last, st: left <= 0.001 ? 'full' : left < tot - 0.001 ? 'part' : 'none' };
+  }).sort((a2, b2) => b2.left - a2.left || b2.last - a2.last);
+}
+function laterSheet() {
+  const u = me(), A = laterAccounts(u.id), left = A.reduce((s2, a2) => s2 + a2.left, 0);
+  const tag = { full: '<span class="tag good">مسدَّد</span>', part: '<span class="tag warn">جزئي</span>', none: '<span class="tag bad">آجل</span>' };
+  return `<h2>${icon('receipt', 'sm')} كشوفات الآجل</h2>
+    <div class="stmt-bal ${left > 0 ? 'due' : 'ok'}"><span>المتبقي على كل العملاء</span><b class="num">${money(left)}</b></div>
+    <button class="btn primary block" data-act="shareLaterAll">${icon('send', 'sm')} تقرير الآجل لكل العملاء</button>
+    <p class="muted xs" style="margin:2px 2px 0">اضغط على العميل لفتح كشف حسابه ومشاركته.</p>
+    <div class="lines">${A.map(a2 => `<button class="line" data-act="stmt" data-cid="${a2.cid}" data-pid="${u.id}"><span>${esc(a2.name)} ${tag[a2.st]} <span class="muted">(${plural(a2.count, 'طلب', 'طلبان', 'طلبات')})</span></span><b class="num">${money(a2.left)} ›</b></button>`).join('') || '<p class="muted sm">ما فيه حسابات آجلة.</p>'}</div>
+    <button class="btn ghost block" data-act="close">إغلاق</button>`;
+}
+function laterAllText(pid) { const A = laterAccounts(pid), N = me().name; return `تقرير الآجل · ${N}\n${A.filter(a2 => a2.left > 0).map(a2 => `${a2.name}: ${m2(a2.left)}`).join('\n')}\nالإجمالي المتبقي: ${m2(A.reduce((s2, a2) => s2 + a2.left, 0))}\nبتاريخ ${fmtD(Date.now())}\n— وش تبي` }
+async function laterAllBlob(pid) {
+  try { await document.fonts.load('700 30px Tajawal'); await document.fonts.load('400 26px Tajawal') } catch (e) { }
+  const A = laterAccounts(pid), tot = A.reduce((s2, a2) => s2 + a2.tot, 0), left = A.reduce((s2, a2) => s2 + a2.left, 0), paid = tot - left;
+  const n = v => (Math.round(v * 100) / 100).toLocaleString('en-US');
+  const W = 1080, P = 56, CW = W - 2 * P, F = "'Tajawal','Segoe UI',Tahoma,Arial,sans-serif", RH = 54;
+  const C = { ink: '#1F2937', mut: '#6B7280', line: '#E3E6EE', navy: '#1D2A4D', acc: '#EB8420', red: '#C62828', grn: '#2E7D32', amb: '#B26A00' };
+  const tableTop = 560, H = tableTop + 56 + Math.max(1, A.length) * RH + 64 + 130;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.direction = 'rtl';
+  const rr = (X, Y, w, h, r, fill, stroke) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, r) : x.rect(X, Y, w, h); if (fill) { x.fillStyle = fill; x.fill() } if (stroke) { x.strokeStyle = stroke; x.lineWidth = 2; x.stroke() } };
+  const T = (t, X, Y, o = {}) => { x.font = `${o.b ? 700 : 400} ${o.s || 28}px ${F}`; x.fillStyle = o.c || C.ink; x.textAlign = o.a || 'right'; x.direction = o.ltr ? 'ltr' : 'rtl'; let s2 = String(t); if (o.max && x.measureText(s2).width > o.max) { while (s2.length > 1 && x.measureText(s2 + '…').width > o.max) s2 = s2.slice(0, -1); s2 = s2.trim() + '…' } x.fillText(s2, X, Y); x.direction = 'rtl' };
+  x.fillStyle = '#F5F6FA'; x.fillRect(0, 0, W, H); x.fillStyle = C.navy; x.fillRect(0, 0, W, 200);
+  rr(P, 58, 84, 72, 18, C.acc); T('؟', P + 42, 112, { s: 52, b: 1, c: '#fff', a: 'center' });
+  T('وش تبي', W - P, 104, { s: 58, b: 1, c: '#fff' }); T('تقرير الآجل لكل العملاء', W - P, 160, { s: 30, c: 'rgba(255,255,255,.85)' });
+  T(fmtD(Date.now(), true), P + 104, 104, { s: 24, c: 'rgba(255,255,255,.85)', a: 'left', ltr: 1 });
+  rr(P - 20, 226, CW + 40, H - 226 - 70, 26, '#fff');
+  T('المحل', W - P, 290, { s: 26, c: C.mut }); T(me().name, W - P - 150, 290, { s: 28, b: 1, max: CW - 170 });
+  T('العملاء', W - P, 340, { s: 26, c: C.mut }); T(`${A.length}، منهم ${A.filter(a2 => a2.st !== 'full').length} عليهم مبالغ`, W - P - 150, 340, { s: 28, b: 1 });
+  const tw = (CW - 40) / 3;
+  [['إجمالي المشتريات الآجلة', tot, C.ink, '#F3F4F8'], ['إجمالي المدفوع', paid, C.grn, '#EAF6EC'], ['المتبقي على العملاء', left, left > 0 ? C.red : C.grn, left > 0 ? '#FDECEC' : '#EAF6EC']].forEach(([k, v, col, bg], i) => {
+    const X = W - P - i * (tw + 20) - tw; rr(X, 380, tw, 140, 20, bg);
+    T(k, X + tw / 2, 422, { s: 23, c: C.mut, a: 'center' }); T(n(v), X + tw / 2, 480, { s: 42, b: 1, c: col, a: 'center', ltr: 1 }); T('ر.س', X + tw / 2, 508, { s: 20, c: C.mut, a: 'center' });
+  });
+  const cols = [['العميل', 0], ['الطلبات', 100], ['المشتريات', 140], ['المدفوع', 140], ['المتبقي', 140], ['الحالة', 110]];
+  cols[0][1] = CW - cols.reduce((s2, c2) => s2 + c2[1], 0);
+  const cx = []; let edge = W - P; cols.forEach(([, w]) => { cx.push([edge, edge - w]); edge -= w }); const mid = i => (cx[i][0] + cx[i][1]) / 2;
+  let y = tableTop; rr(P, y, CW, 56, 12, C.navy); cols.forEach(([h], i) => T(h, mid(i), y + 37, { s: 23, b: 1, c: '#fff', a: 'center' })); y += 56;
+  const stT = { full: ['مسدَّد', C.grn, '#EAF6EC'], part: ['جزئي', C.amb, '#FFF4E0'], none: ['آجل', C.red, '#FDECEC'] };
+  A.forEach((a2, i) => {
+    if (i % 2) { x.fillStyle = '#F7F8FB'; x.fillRect(P, y, CW, RH) }
+    const by = y + 36;
+    T(a2.name, cx[0][0] - 14, by, { s: 24, b: 1, max: cx[0][0] - cx[0][1] - 24 });
+    T(a2.count, mid(1), by, { s: 23, a: 'center', ltr: 1 }); T(n(a2.tot), mid(2), by, { s: 23, a: 'center', ltr: 1 });
+    T(n(a2.paid), mid(3), by, { s: 23, c: C.grn, a: 'center', ltr: 1 }); T(n(a2.left), mid(4), by, { s: 24, b: 1, c: a2.left > 0 ? C.red : C.grn, a: 'center', ltr: 1 });
+    const [st, sc, sb] = stT[a2.st]; rr(mid(5) - 42, by - 26, 84, 34, 17, sb); T(st, mid(5), by - 2, { s: 20, b: 1, c: sc, a: 'center' });
+    x.strokeStyle = C.line; x.lineWidth = 1; x.beginPath(); x.moveTo(P, y + RH); x.lineTo(W - P, y + RH); x.stroke(); y += RH;
+  });
+  if (!A.length) { T('ما فيه حسابات آجلة', W / 2, y + 36, { s: 24, c: C.mut, a: 'center' }); y += RH }
+  x.strokeStyle = C.line; x.lineWidth = 1; cx.slice(1).forEach(([e]) => { x.beginPath(); x.moveTo(e, tableTop + 56); x.lineTo(e, y); x.stroke() });
+  rr(P, tableTop, CW, y - tableTop, 12, null, C.line);
+  x.fillStyle = '#EEF0F6'; x.fillRect(P, y, CW, 60);
+  T('الإجمالي', cx[0][0] - 14, y + 40, { s: 25, b: 1 }); T(n(tot), mid(2), y + 40, { s: 24, b: 1, a: 'center', ltr: 1 });
+  T(n(paid), mid(3), y + 40, { s: 24, b: 1, c: C.grn, a: 'center', ltr: 1 }); T(n(left), mid(4), y + 40, { s: 25, b: 1, c: left > 0 ? C.red : C.grn, a: 'center', ltr: 1 });
+  T('wishtabi.github.io · وش تبي', W / 2, H - 28, { s: 24, c: '#9CA3AF', a: 'center' });
+  return await new Promise(r => c.toBlob(r, 'image/png'));
+}
 function stmtSheet(s) {
   const u = me(), prov = u.role === 'provider', adm = u.role === 'admin';
   const cid = s.cid, pid = s.pid, D = stmtData(cid, pid);
@@ -2717,14 +2787,24 @@ async function stmtBlob(cid, pid) {
   T('wishtabi.github.io · وش تبي', W / 2, H - 28, { s: 24, c: '#9CA3AF', a: 'center' });
   return await new Promise(r => c.toBlob(r, 'image/png'));
 }
-async function shareImage(blob, name, text, phone) {
-  const file = new File([blob], name, { type: 'image/png' });
-  try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return }
-  } catch (e) { if (e && e.name === 'AbortError') return }
-  const ph = String(phone || '').replace(/\D/g, '').replace(/^0/, '966');
-  window.open(`https://wa.me/${ph}?text=${encodeURIComponent(text)}`, '_blank');
+/* المشاركة: نجهّز الصورة أولاً ثم نعرض خيارات، فتصير المشاركة بلمسة جديدة من المستخدم
+   (الجوال يرفض مشاركة الملف إذا تأخر تجهيزه بعد اللمسة، فكان يرسل النص فقط) */
+let SHARE = null;
+function shareImage(blob, name, text, phone, title) {
+  if (SHARE?.url) URL.revokeObjectURL(SHARE.url);
+  SHARE = { blob, name, text, phone, url: URL.createObjectURL(blob) };
+  state.sheet = { type: 'share', title: title || 'مشاركة', prev: state.sheet }; render();
 }
+function shareSheet(s) {
+  if (!SHARE) return '';
+  return `<h2>${icon('send', 'sm')} ${esc(s.title)}</h2>
+    <div class="share-prev"><img src="${SHARE.url}" alt="${esc(s.title)}"></div>
+    <button class="btn primary block" data-act="shareGo">${icon('send', 'sm')} مشاركة الصورة (واتساب وغيره)</button>
+    <div class="row2"><button class="btn ghost block" data-act="shareDl">${icon('download', 'sm')} حفظ في الجوال</button>
+    <button class="btn ghost block" data-act="shareWa">ملخص نصي بالواتساب</button></div>
+    <button class="btn ghost block" data-act="shareBack">${s.prev ? 'رجوع' : 'إغلاق'}</button>`;
+}
+function shareDownload() { const a = document.createElement('a'); a.href = SHARE.url; a.download = SHARE.name; document.body.appendChild(a); a.click(); a.remove(); toast('انحفظت الصورة في التنزيلات') }
 /* ============================================================
    ترحيل دفتر: الإدارة تسجّل مشتريات سابقة من دفتر المحل
    كل سطر: التاريخ (يوم/شهر) ثم المبالغ، مثل: 3/11 1، 15، 16
@@ -2918,6 +2998,8 @@ function sheetHtml() {
   if (s.type === 'cal') h = calSheet(s);
   if (s.type === 'img') h = `<div class="img-view"><img src="${s.src}" alt="${esc(s.name)}"></div><h2 style="margin:10px 0 0">${esc(s.name)}</h2><p class="num" style="margin:0">${money(s.price)}</p><button class="btn ghost block" data-act="close">إغلاق</button>`;
   if (s.type === 'stmt') h = stmtSheet(s);
+  if (s.type === 'share') h = shareSheet(s);
+  if (s.type === 'later') h = laterSheet();
   if (s.type === 'setPay') { const o = O(s.id), to = o && payChangeOK(o), u = me(), done = o && ['delivered', 'closed'].includes(o.status);
     const why = !o || !to ? 'ما يمكن تغيير طريقة الدفع لهذا الطلب الحين.'
       : u.role === 'customer' ? (to === 'later' ? 'يصير الطلب آجلاً، وينسجل المبلغ على حسابك عند المحل بعد التسليم.' : 'تدفع المبلغ للمحل وقت الاستلام.') + ' ويوصل المحل تنبيه بالتغيير.'
@@ -2984,13 +3066,13 @@ const ACT = {
     toast('يجهّز الإيصال…');
     const D = stmtData(p.customerId, p.providerId), row = D.rows.find(r => r.t === 'p' && r.p.id === p.id), after = row ? row.bal : D.left;
     const text = `إيصال سداد من ${N.p}\nالعميل: ${N.c}\nالتاريخ: ${fmtD(p.at, true)}\nالمبلغ: ${m2(p.amount)} (${p.note || 'نقداً'})\nالمتبقي على الحساب: ${m2(after)}\n— وش تبي`;
-    await shareImage(await receiptBlob(p), `receipt-${p.id}.png`, text, u.role === 'customer' ? N.pPhone : N.cPhone);
+    shareImage(await receiptBlob(p), `receipt-${p.id}.png`, text, u.role === 'customer' ? N.pPhone : N.cPhone, 'إيصال سداد');
   },
   async shareStmt(d) {
     const N = stmtNames(d.cid, d.pid), D = stmtData(d.cid, d.pid), u = me();
     toast('يجهّز الكشف…');
     const text = `كشف حساب آجل · ${N.p}\nالعميل: ${N.c}\nالمتبقي على الحساب: ${m2(D.left)}\nبتاريخ ${fmtD(Date.now())}\n— وش تبي`;
-    await shareImage(await stmtBlob(d.cid, d.pid), `statement-${fmtD(Date.now()).replace(/\//g, '-')}.png`, text, u.role === 'customer' ? N.pPhone : N.cPhone);
+    shareImage(await stmtBlob(d.cid, d.pid), `statement-${fmtD(Date.now()).replace(/\//g, '-')}.png`, text, u.role === 'customer' ? N.pPhone : N.cPhone, 'كشف حساب آجل');
   },
   voidPay(d) { if (!confirm('إلغاء هذه الدفعة؟ ترجع الطلبات اللي سددتها غير مسددة.')) return; run('voidPay', { id: d.id }, 'أُلغيت الدفعة') },
   calOpen(d) { const v = d.v || ymdOf(new Date()), [y, m] = v.split('-').map(Number); state.sheet = { type: 'cal', key: d.k, val: v, label: d.l, view: new Date(y, m - 1, 1) }; render() },
@@ -3055,6 +3137,16 @@ const ACT = {
     if (d.type === 'shopLoc') { state.locForm = { lat: me().loc?.lat || null, lng: me().loc?.lng || null }; state.autoLocate = !hasLoc(state.locForm) }
     if (d.type === 'catalog') state.filters.cat = ''; state.sheet = { type: d.type, id: d.id ? (['item', 'resetPin', 'addr', 'editUser', 'staffPin'].includes(d.type) ? d.id : +d.id) : undefined }; render() },
   close() { state.sheet = null; render() },
+  async shareGo() {
+    if (!SHARE) return; const f = new File([SHARE.blob], SHARE.name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }) } catch (e) { if (e?.name !== 'AbortError') { toast('ما انفتحت المشاركة، نحفظها لك'); shareDownload() } } }
+    else { toast('جهازك ما يدعم مشاركة الصور، نحفظها لك'); shareDownload() }
+  },
+  shareDl() { if (SHARE) shareDownload() },
+  shareWa() { if (!SHARE) return; const ph = String(SHARE.phone || '').replace(/\D/g, '').replace(/^0/, '966'); window.open(`https://wa.me/${ph}?text=${encodeURIComponent(SHARE.text)}`, '_blank') },
+  shareBack() { state.sheet = state.sheet?.prev || null; render() },
+  laterAll() { state.sheet = { type: 'later' }; render() },
+  async shareLaterAll() { toast('يجهّز التقرير…'); const u = me(); shareImage(await laterAllBlob(u.id), `later-report-${fmtD(Date.now()).replace(/\//g, '-')}.png`, laterAllText(u.id), '', 'تقرير الآجل لكل العملاء') },
   scrim(d, e) { if (e.target.classList.contains('scrim')) { state.sheet = null; render() } },
   pickcat(d) { state.compose.cat = d.keep ? d.id : state.compose.cat === d.id ? '' : d.id; state.compose.scope = 'fav'; render() },
   scope(d) { state.compose.scope = d.k; render() },
