@@ -555,7 +555,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.42';
+const APP_VERSION = '3.43';
 const NEED_SERVER = '3.12'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -1764,7 +1764,7 @@ function withdrawnView(u) {
 }
 const agreeTag = x => x.agree === 'ok' ? `<span class="tag good">وقّع النسخة ${x.agreeVer}</span>` : x.agree === 'withdrawn' ? '<span class="tag bad">منسحب من الاتفاقية</span>' : `<span class="tag warn">بانتظار التوقيع${x.agreeVer > 0 ? ' (نسخة جديدة)' : ''}</span>`;
 function agreeLogSheet() {
-  const us = (db.users || []).filter(x => x.agree), cnt = k => us.filter(x => x.agree === k).length, L = (db.agreeLog || []).slice().reverse();
+  const us = (db.users || []).filter(x => ['provider', 'broker'].includes(x.role) && x.status === 'active' && x.agree), ids = new Set(us.map(x => x.id)), cnt = k => us.filter(x => x.agree === k).length, L = (db.agreeLog || []).filter(r => ids.has(r.userId)).reverse();
   return `<h2>${icon('receipt', 'sm')} الاتفاقيات · النسخة ${db.settings.agreeVer || 1}</h2>
     <div class="tiles"><div class="tile"><span>وقّعوا</span><b class="num">${cnt('ok')}</b></div><div class="tile"><span>بانتظار التوقيع</span><b class="num">${cnt('pending')}</b></div><div class="tile"><span>منسحبون</span><b class="num">${cnt('withdrawn')}</b></div></div>
     <div class="lines">${us.sort((a, b) => ['pending', 'withdrawn', 'ok'].indexOf(a.agree) - ['pending', 'withdrawn', 'ok'].indexOf(b.agree)).map(x => `<div class="line"><span>${esc(x.name)} <span class="muted xs">${x.role === 'provider' ? 'مقدم خدمة' : 'منسّق'}</span></span>${agreeTag(x)}</div>`).join('') || '<p class="muted sm">ما فيه مقدمو خدمة أو منسقون.</p>'}</div>
@@ -2599,7 +2599,7 @@ VIEWS.a_users = u => {
     }
     const st = { active: 'good', pending: 'info', blocked: 'bad', rejected: 'bad' }[x.status];
     return `<div class="card" data-s="${esc(norm(x.name + ' ' + x.phone))}"><div class="ohead-top"><div><b>${esc(x.name)}</b>${(() => { const d = (db.orders || []).filter(o => dueLeft(o) > 0 && (o.customerId === x.id || o.providerId === x.id)), t = d.reduce((s, o) => s + dueLeft(o), 0); return d.length ? ` <span class="tag bad">${x.role === 'customer' ? 'عليه' : 'له'} آجل ${money(t)}</span>` : '' })()}<p class="muted sm"><span class="tag r-${grp(x)}">${ROLE[roleKey(x)] || x.role}</span>${x.role === 'staff' ? ` · ${esc(((db.users || []).find(y => y.id === x.shopId) || {}).name || '')}` : ''}${x.ref ? ` · جا عن طريق ${esc(((db.users || []).find(y => y.id === x.ref) || {}).name || 'محل')}` : ''}${x.role === 'provider' ? ` · ${catNames(x)}` : ''}${locOf(x) ? ` · ${icon('pin', 'xs')} ${locOf(x)}` : ''}${x.vehicle ? ` · ${esc(x.vehicle)}` : ''}</p>
-      <p class="muted xs">${phone(x.phone)} · ${ago(x.createdAt)}${x.locked ? ' · <b style="color:var(--bad)">مقفل بعد محاولات خاطئة</b>' : ''}</p></div><span class="pill t-${st}">${STATUS_U[x.status]}</span></div>${x.agree ? `<p class="xs" style="margin:2px 0 0">${agreeTag(x)}</p>` : ''}${acts.join('')}</div>`;
+      <p class="muted xs">${phone(x.phone)} · ${ago(x.createdAt)}${x.locked ? ' · <b style="color:var(--bad)">مقفل بعد محاولات خاطئة</b>' : ''}</p></div><span class="pill t-${st}">${STATUS_U[x.status]}</span></div>${x.agree && ['provider', 'broker'].includes(x.role) && x.status === 'active' ? `<p class="xs" style="margin:2px 0 0">${agreeTag(x)}</p>` : ''}${acts.join('')}</div>`;
   };
   return seg('a_users', [['pending', 'بانتظار الاعتماد', pend.length], ['all', 'الكل', 0]]) + filt +
     (list.length ? `<div data-filter-root="users" class="stack"><label class="search" for="f-users">${icon('search', 'sm')}<input id="f-users" data-filter="users" value="${esc(state.filters.users || '')}" placeholder="ابحث بالاسم أو الجوال" autocomplete="off" aria-label="بحث"></label><div class="list">${list.map(row).join('')}</div><div class="empty fempty" hidden>ما فيه نتائج.</div></div>`
