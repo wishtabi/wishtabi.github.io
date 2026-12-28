@@ -564,8 +564,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.47';
-const NEED_SERVER = '3.14'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.49';
+const NEED_SERVER = '3.15'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1971,13 +1971,13 @@ function categoryView(id) {
 }
 /* محلات الحي غير المسجّلة: تظهر للعميل مع موقعها، ويقدر يدعوها للتطبيق */
 const dirIn = (d, cat) => (db.directory || []).filter(x => x.district === d && (!cat || x.cat === cat));
-const dirMap = x => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.loc && /[A-Z0-9]{4}\+[A-Z0-9]{2,}/.test(x.loc) ? x.loc : `${x.name} ${x.loc || x.district}`)}`;
+const dirMap = x => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.nat ? x.nat : x.loc && /[A-Z0-9]{4}\+[A-Z0-9]{2,}/.test(x.loc) ? x.loc : `${x.name} ${x.loc || x.district}`)}`;
 function dirSection(cat, d, home) {
   const all = dirIn(d, cat).sort((a, b) => CATS.findIndex(c => c.id === a.cat) - CATS.findIndex(c => c.id === b.cat)); if (!all.length) return '';
   const L = home && !state.dirAll ? all.slice(0, 5) : all;
   return `<section><div class="sec-h"><h2>محلات أخرى في الحي</h2><span class="muted xs">غير مسجّلة بعد</span></div>
     <p class="muted xs" style="margin:-4px 2px 8px">ما تستقبل طلبات من التطبيق للحين. ادعها تنضم وتصير تطلب منها بضغطة.</p>
-    <div class="list">${L.map(x => `<div class="pcard dir"><span class="pav dim">${icon(CAT(x.cat).icon)}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><small class="muted">${home ? CAT(x.cat).name + ' · ' : ''}${esc(x.loc || x.district)}</small></div>
+    <div class="list">${L.map(x => `<div class="pcard dir"><span class="pav dim">${icon(CAT(x.cat).icon)}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><small class="muted">${home ? CAT(x.cat).name + ' · ' : ''}${esc(x.loc || x.district)}</small>${x.nat ? `<small class="muted">العنوان الوطني: <a class="nat" href="${dirMap(x)}" target="_blank" rel="noopener">${esc(x.nat)}</a></small>` : ''}</div>
       <a class="btn ghost sm" href="${dirMap(x)}" target="_blank" rel="noopener" aria-label="موقع ${esc(x.name)} على الخريطة">${icon('pin', 'xs')}</a>
       <button class="btn ghost sm" data-act="dirInvite" data-id="${x.id}">ادعه</button></div>`).join('')}</div>
     ${home && all.length > 5 ? `<button class="btn ghost block" data-act="dirAll" style="margin-top:8px">${state.dirAll ? 'أقل' : `عرض الكل (${all.length})`}</button>` : ''}</section>`;
@@ -2497,14 +2497,15 @@ function dirAdmin(sel) {
     <div class="row2"><select name="cat" aria-label="النوع"><option value="">— النوع —</option>${CATS.map(c => `<option value="${c.id}" ${x.cat === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
     <select name="district" aria-label="الحي">${ds.map(k => `<option value="${esc(k)}" ${x.district === k ? 'selected' : ''}>${esc(distLabel ? distLabel(k) : k)}</option>`).join('')}</select></div>
     <input name="loc" value="${esc(x.loc || '')}" maxlength="150" placeholder="الموقع: رمز قوقل (QM6H+8F8) أو وصف" aria-label="الموقع">
-    <input name="phone" value="${esc(x.phone || '')}" type="tel" dir="ltr" inputmode="numeric" placeholder="الجوال (اختياري)" aria-label="الجوال">
+    <div class="row2"><input name="nat" value="${esc(x.nat || '')}" dir="ltr" maxlength="8" placeholder="العنوان المختصر RQAA6642" aria-label="العنوان الوطني المختصر" style="text-transform:uppercase">
+    <input name="phone" value="${esc(x.phone || '')}" type="tel" dir="ltr" inputmode="numeric" placeholder="الجوال (اختياري)" aria-label="الجوال"></div>
     <div class="row2"><button class="btn primary block">حفظ</button><button type="button" class="btn ghost block" data-act="dirCancel">إلغاء</button></div></form>`;
   const cnt = k => L.filter(x => x.status === k).length;
   return `<section class="card"><h3 class="card-h">دليل محلات الحي <span class="muted xs">${L.length} · انضم ${cnt('joined')}</span></h3>
     <p class="muted xs" style="margin-top:0">محلات ${esc(sel.name)} غير المسجّلة: تظهر للعملاء في صفحة نوعها مع الموقع وزر «ادعه»، وصاحب المحل يختار محله منها عند التسجيل.</p>
     <div class="row2"><button class="btn ghost block" data-act="dirEd">${icon('plus', 'sm')} أضف محل</button><button class="btn ghost block" data-act="dirImportOpen">استيراد قائمة</button></div>
     ${ed === 'new' ? form({ district: ds[0] }) : ''}
-    <div class="lines">${L.sort((a, b) => (a.cat || 'zz').localeCompare(b.cat || 'zz') || a.name.localeCompare(b.name, 'ar')).map(x => ed === x.id ? form(x) : `<div class="line dir-row"><span><b>${esc(x.name)}</b> ${st[x.status] || ''}<br><small class="muted">${x.cat ? CAT(x.cat).name : '<b style="color:var(--bad)">بدون نوع</b>'} · ${esc(x.loc || x.district)}${x.phone ? ` · <span dir="ltr">${esc(x.phone)}</span>` : ''}</small></span>
+    <div class="lines">${L.sort((a, b) => (a.cat || 'zz').localeCompare(b.cat || 'zz') || a.name.localeCompare(b.name, 'ar')).map(x => ed === x.id ? form(x) : `<div class="line dir-row"><span><b>${esc(x.name)}</b> ${st[x.status] || ''}<br><small class="muted">${x.cat ? CAT(x.cat).name : '<b style="color:var(--bad)">بدون نوع</b>'} · ${esc(x.loc || x.district)}${x.nat ? ` · <span class="nat">${esc(x.nat)}</span>` : ''}${x.phone ? ` · <span dir="ltr">${esc(x.phone)}</span>` : ''}</small></span>
       <span class="dir-acts"><button class="iconbtn sm" data-act="dirEd" data-id="${x.id}" aria-label="تعديل">${icon('edit', 'xs')}</button><button class="iconbtn sm" data-act="dirDel" data-id="${x.id}" aria-label="حذف">${icon('trash', 'xs')}</button></span></div>`).join('') || '<p class="muted sm">الدليل فاضي لهذه المدينة.</p>'}</div></section>`;
 }
 function saveCities(cs, msg) { run('saveCities', { cities: cs }, msg, () => { state.cityEd = null }) }
@@ -3134,7 +3135,7 @@ function sheetHtml() {
   if (s.type === 'withdraw') { const u = me(); h = `<h2>الانسحاب من الاتفاقية</h2><p class="sm">بالانسحاب ${u.role === 'provider' ? 'يختفي محلك عن العملاء ويتوقف استقبال الطلبات الجديدة' : 'يتوقف استقبال الطلبات الجديدة للتنسيق'}، ويبقى دخولك محدوداً لتسوية المستحقات. العمولات المستحقة قبل الانسحاب ما تسقط.</p><p class="muted sm">تقدر ترجع لاحقاً بالموافقة على الاتفاقية.</p>
     <button class="btn danger block" data-act="doWithdraw">تأكيد الانسحاب</button><button class="btn ghost block" data-act="close">تراجع</button>` }
   if (s.type === 'agreeLog') h = agreeLogSheet();
-  if (s.type === 'dirImport') h = `<h2>استيراد محلات للدليل</h2><p class="muted sm">الصق القائمة، كل محل في سطر: <b>الاسم | النوع | الموقع | الهاتف</b>. سطر العناوين والأرقام الوهمية تنتجاهل، والمحل المكرر ما يتكرر.</p>
+  if (s.type === 'dirImport') h = `<h2>استيراد محلات للدليل</h2><p class="muted sm">الصق القائمة، كل محل في سطر: <b>الاسم | النوع | الموقع | الهاتف | العنوان المختصر</b> (الأخير اختياري). سطر العناوين والأرقام الوهمية تنتجاهل، والمحل المكرر ما يتكرر.</p>
     <form data-form="dirImport" class="stack"><label class="fld" for="di-d"><span>الحي</span><select id="di-d" name="district">${(db.settings.districts || []).map(x => `<option>${esc(x)}</option>`).join('')}</select></label>
     <label class="fld" for="di-t"><span>القائمة</span><textarea id="di-t" name="text" rows="9" dir="auto" required placeholder="تموينات روابي اليرموك | تموينات | QM6H+8F8، السعادة، الرياض | 054 441 4466"></textarea></label>
     <button class="btn primary block">استيراد</button></form><button class="btn ghost block" data-act="close">إغلاق</button>`;
@@ -3638,7 +3639,7 @@ const FORMS = {
   },
   dirSave(f) {
     const fd = new FormData(f);
-    run('dirSave', { id: f.dataset.id || '', name: String(fd.get('name') || '').trim(), cat: fd.get('cat'), district: fd.get('district'), loc: String(fd.get('loc') || '').trim(), phone: String(fd.get('phone') || '').trim() }, 'حُفظ في الدليل', () => { state.dirEd = null });
+    run('dirSave', { id: f.dataset.id || '', name: String(fd.get('name') || '').trim(), cat: fd.get('cat'), district: fd.get('district'), loc: String(fd.get('loc') || '').trim(), nat: String(fd.get('nat') || '').trim(), phone: String(fd.get('phone') || '').trim() }, 'حُفظ في الدليل', () => { state.dirEd = null });
   },
   dirImport(f) {
     const fd = new FormData(f);
