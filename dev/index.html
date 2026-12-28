@@ -564,8 +564,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.49';
-const NEED_SERVER = '3.15'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.50';
+const NEED_SERVER = '3.16'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1971,13 +1971,13 @@ function categoryView(id) {
 }
 /* محلات الحي غير المسجّلة: تظهر للعميل مع موقعها، ويقدر يدعوها للتطبيق */
 const dirIn = (d, cat) => (db.directory || []).filter(x => x.district === d && (!cat || x.cat === cat));
-const dirMap = x => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.nat ? x.nat : x.loc && /[A-Z0-9]{4}\+[A-Z0-9]{2,}/.test(x.loc) ? x.loc : `${x.name} ${x.loc || x.district}`)}`;
+const dirMap = x => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.nat ? (x.nat.includes('+') ? `${x.nat} ${x.district} ${cityOfDist ? cityOfDist(x.district) || '' : ''}`.trim() : x.nat) : x.loc && /[A-Z0-9]{4}\+[A-Z0-9]{2,}/.test(x.loc) ? x.loc : `${x.name} ${x.loc || x.district}`)}`;
 function dirSection(cat, d, home) {
   const all = dirIn(d, cat).sort((a, b) => CATS.findIndex(c => c.id === a.cat) - CATS.findIndex(c => c.id === b.cat)); if (!all.length) return '';
   const L = home && !state.dirAll ? all.slice(0, 5) : all;
   return `<section><div class="sec-h"><h2>محلات أخرى في الحي</h2><span class="muted xs">غير مسجّلة بعد</span></div>
     <p class="muted xs" style="margin:-4px 2px 8px">ما تستقبل طلبات من التطبيق للحين. ادعها تنضم وتصير تطلب منها بضغطة.</p>
-    <div class="list">${L.map(x => `<div class="pcard dir"><span class="pav dim">${icon(CAT(x.cat).icon)}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><small class="muted">${home ? CAT(x.cat).name + ' · ' : ''}${esc(x.loc || x.district)}</small>${x.nat ? `<small class="muted">العنوان الوطني: <a class="nat" href="${dirMap(x)}" target="_blank" rel="noopener">${esc(x.nat)}</a></small>` : ''}</div>
+    <div class="list">${L.map(x => `<div class="pcard dir"><span class="pav dim">${icon(CAT(x.cat).icon)}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><small class="muted">${home ? CAT(x.cat).name + ' · ' : ''}${esc(x.loc || x.district)}</small>${x.nat ? `<small class="muted">${x.nat.includes('+') ? 'رمز الموقع' : 'العنوان الوطني'}: <a class="nat" href="${dirMap(x)}" target="_blank" rel="noopener">${esc(x.nat)}</a></small>` : ''}</div>
       <a class="btn ghost sm" href="${dirMap(x)}" target="_blank" rel="noopener" aria-label="موقع ${esc(x.name)} على الخريطة">${icon('pin', 'xs')}</a>
       <button class="btn ghost sm" data-act="dirInvite" data-id="${x.id}">ادعه</button></div>`).join('')}</div>
     ${home && all.length > 5 ? `<button class="btn ghost block" data-act="dirAll" style="margin-top:8px">${state.dirAll ? 'أقل' : `عرض الكل (${all.length})`}</button>` : ''}</section>`;
@@ -2497,7 +2497,7 @@ function dirAdmin(sel) {
     <div class="row2"><select name="cat" aria-label="النوع"><option value="">— النوع —</option>${CATS.map(c => `<option value="${c.id}" ${x.cat === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
     <select name="district" aria-label="الحي">${ds.map(k => `<option value="${esc(k)}" ${x.district === k ? 'selected' : ''}>${esc(distLabel ? distLabel(k) : k)}</option>`).join('')}</select></div>
     <input name="loc" value="${esc(x.loc || '')}" maxlength="150" placeholder="الموقع: رمز قوقل (QM6H+8F8) أو وصف" aria-label="الموقع">
-    <div class="row2"><input name="nat" value="${esc(x.nat || '')}" dir="ltr" maxlength="8" placeholder="العنوان المختصر RQAA6642" aria-label="العنوان الوطني المختصر" style="text-transform:uppercase">
+    <div class="row2"><input name="nat" value="${esc(x.nat || '')}" dir="ltr" maxlength="12" placeholder="رمز الموقع: QM6H+8F8 أو RQAA6642" aria-label="رمز الموقع (قوقل أو العنوان الوطني المختصر)" style="text-transform:uppercase">
     <input name="phone" value="${esc(x.phone || '')}" type="tel" dir="ltr" inputmode="numeric" placeholder="الجوال (اختياري)" aria-label="الجوال"></div>
     <div class="row2"><button class="btn primary block">حفظ</button><button type="button" class="btn ghost block" data-act="dirCancel">إلغاء</button></div></form>`;
   const cnt = k => L.filter(x => x.status === k).length;
