@@ -564,7 +564,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.46';
+const APP_VERSION = '3.47';
 const NEED_SERVER = '3.14'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -1928,7 +1928,8 @@ VIEWS.home = u => {
   ${favs.length ? `<section><div class="sec-h"><h2>مفضلتي</h2><button class="link" data-act="tab" data-k="favs">الكل</button></div><div class="favrow">${favs.map(p => `<button class="favchip" data-act="open" data-v="provider" data-id="${p.id}">${provAv(p, CAT(p.cat).icon)}<span><b>${esc(p.name)}</b><small>${CAT(p.cat).name}</small></span></button>`).join('')}</div></section>` : ''}
   ${active.length ? `<section><div class="sec-h"><h2>طلباتك الجارية</h2><button class="link" data-act="tab" data-k="orders">كل طلباتي</button></div><div class="list">${active.slice(0, 3).map(orderCard).join('')}</div></section>` : ''}
   <section><div class="sec-h"><h2>الخدمات</h2></div><div class="cats">${CATS.map(c => `<button class="cat" data-act="open" data-v="category" data-id="${c.id}">${icon(c.icon)}<span>${c.name}</span></button>`).join('')}</div></section>
-  <section><div class="sec-h"><h2>يخدمون حيّك</h2><span class="muted sm">${provs.length} مقدم خدمة</span></div>${provs.length ? `<div class="list">${provs.map(providerCard).join('')}</div>` : empty('ما فيه مقدمو خدمة معتمدون في حيّك بعد. اكتب طلبك فوق ويوصل لهم أول ما ينضمون.')}</section>`;
+  <section><div class="sec-h"><h2>يخدمون حيّك</h2><span class="muted sm">${provs.length} مقدم خدمة</span></div>${provs.length ? `<div class="list">${provs.map(providerCard).join('')}</div>` : empty('ما فيه مقدمو خدمة معتمدون في حيّك بعد. اكتب طلبك فوق ويوصل لهم أول ما ينضمون.')}</section>
+  ${dirSection('', u.address?.district || '', true)}`;
 };
 VIEWS.favs = u => {
   const favs = favProviders();
@@ -1971,13 +1972,15 @@ function categoryView(id) {
 /* محلات الحي غير المسجّلة: تظهر للعميل مع موقعها، ويقدر يدعوها للتطبيق */
 const dirIn = (d, cat) => (db.directory || []).filter(x => x.district === d && (!cat || x.cat === cat));
 const dirMap = x => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.loc && /[A-Z0-9]{4}\+[A-Z0-9]{2,}/.test(x.loc) ? x.loc : `${x.name} ${x.loc || x.district}`)}`;
-function dirSection(cat, d) {
-  const L = dirIn(d, cat); if (!L.length) return '';
+function dirSection(cat, d, home) {
+  const all = dirIn(d, cat).sort((a, b) => CATS.findIndex(c => c.id === a.cat) - CATS.findIndex(c => c.id === b.cat)); if (!all.length) return '';
+  const L = home && !state.dirAll ? all.slice(0, 5) : all;
   return `<section><div class="sec-h"><h2>محلات أخرى في الحي</h2><span class="muted xs">غير مسجّلة بعد</span></div>
     <p class="muted xs" style="margin:-4px 2px 8px">ما تستقبل طلبات من التطبيق للحين. ادعها تنضم وتصير تطلب منها بضغطة.</p>
-    <div class="list">${L.map(x => `<div class="pcard dir"><span class="pav dim">${icon(CAT(x.cat).icon)}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><small class="muted">${esc(x.loc || x.district)}</small></div>
+    <div class="list">${L.map(x => `<div class="pcard dir"><span class="pav dim">${icon(CAT(x.cat).icon)}</span><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><small class="muted">${home ? CAT(x.cat).name + ' · ' : ''}${esc(x.loc || x.district)}</small></div>
       <a class="btn ghost sm" href="${dirMap(x)}" target="_blank" rel="noopener" aria-label="موقع ${esc(x.name)} على الخريطة">${icon('pin', 'xs')}</a>
-      <button class="btn ghost sm" data-act="dirInvite" data-id="${x.id}">ادعه</button></div>`).join('')}</div></section>`;
+      <button class="btn ghost sm" data-act="dirInvite" data-id="${x.id}">ادعه</button></div>`).join('')}</div>
+    ${home && all.length > 5 ? `<button class="btn ghost block" data-act="dirAll" style="margin-top:8px">${state.dirAll ? 'أقل' : `عرض الكل (${all.length})`}</button>` : ''}</section>`;
 }
 function loadMenu(pid) {
   if (state.menuLoading[pid]) return;
@@ -3282,6 +3285,7 @@ const ACT = {
     else if (navigator.share) navigator.share({ text }).catch(() => { });
     else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   },
+  dirAll() { state.dirAll = !state.dirAll; render() },
   dirEd(d) { state.dirEd = d.id || 'new'; render() },
   dirCancel() { state.dirEd = null; render() },
   dirDel(d) { const x = (db.directory || []).find(y => y.id === d.id); if (x && confirm(`حذف «${x.name}» من دليل الحي؟`)) run('dirDelete', { id: d.id }, 'انحذف من الدليل') },
