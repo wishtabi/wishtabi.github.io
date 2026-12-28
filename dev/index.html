@@ -555,7 +555,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.43';
+const APP_VERSION = '3.44';
 const NEED_SERVER = '3.12'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -1442,7 +1442,8 @@ function renderCore() {
   const top = state.stack.at(-1);
   const qrb = u.role === 'provider' && !top ? `<button class="qrbtn" data-act="showQr" aria-label="باركود المحل" title="باركود المحل: اعرضه وشاركه">${icon('qr')}<span>باركود</span></button>` : '';
   const strip = db.settings.trial || qrb ? `<div class="strip ${qrb ? 'withqr' : ''}">${db.settings.trial ? `فترة تجريبية · بدون عمولة حتى ${esc(db.settings.trialEnds)}` : 'شارك باركود محلك مع زبائنك'}${qrb}</div>` : '';
-  app.innerHTML = header(u, top) + strip + `<main class="main" id="main">${body(u, top)}</main>` + (top ? '' : nav(u)) + cartBar(top) + sheetHtml();
+  const agNote = db.actedBy && u.agree && u.agree.state !== 'ok' && !top ? `<div class="note ${u.agree.state === 'withdrawn' ? 'bad' : 'warn'}" style="margin-bottom:12px">${icon('shield', 'sm')}<span><b>${u.agree.state === 'withdrawn' ? 'هذا الحساب منسحب من الاتفاقية' : 'هذا الحساب ما وقّع الاتفاقية بعد'}</b> (النسخة ${db.agreement?.ver || ''}). ${u.role === 'provider' ? 'المحل مخفي عن العملاء' : 'ما يستقبل طلبات'} لين يدخل صاحبه بجواله ويوقّع. <button class="link" data-act="sheet" data-type="agreeDoc">عرض الاتفاقية</button></span></div>` : '';
+  app.innerHTML = header(u, top) + strip + `<main class="main" id="main">${agNote}${body(u, top)}</main>` + (top ? '' : nav(u)) + cartBar(top) + sheetHtml();
   applyFilters(); hscrolls();
   document.querySelectorAll('details[data-more]').forEach(d => d.addEventListener('toggle', () => { state.moreOpen[d.dataset.more] = d.open })); initMaps(); locStatus();
   if (state.autoLocate && document.querySelector('[data-map]')) { state.autoLocate = false; setTimeout(locateMe, 300) }
@@ -1792,7 +1793,8 @@ async function agreeBlob() {
   return await new Promise(r => c.toBlob(r, 'image/png'));
 }
 function agreeCard() {
-  const u = me(); if (!u?.agree || u.agree.state !== 'ok' || u.staff) return '';
+  const u = me(); if (!u?.agree || u.staff) return '';
+  if (u.agree.state !== 'ok') return db.actedBy ? card('اتفاقية المنصة', `<p class="sm" style="margin-top:0">${u.agree.state === 'withdrawn' ? '<span class="tag bad">منسحب</span> انسحب صاحب الحساب من الاتفاقية.' : '<span class="tag warn">بانتظار التوقيع</span> التوقيع يتم من صاحب الحساب نفسه: أول ما يدخل بجواله ورمزه تطلع له الاتفاقية.'}</p><button class="btn ghost block" data-act="sheet" data-type="agreeDoc">عرض الاتفاقية</button>`) : '';
   return card('اتفاقية المنصة', `<p class="sm" style="margin-top:0">${icon('check', 'xs')} وقّعت النسخة رقم <b>${u.agree.ver}</b> بتاريخ <span class="num">${fmtD(u.agree.at, true)}</span></p>
     <div class="row2"><button class="btn ghost block" data-act="sheet" data-type="agreeDoc">عرض الاتفاقية</button><button class="btn ghost block" data-act="shareAgree">${icon('send', 'sm')} حفظ / مشاركة نسخة</button></div>
     <button class="link" data-act="withdrawAsk" style="margin:8px auto 0;display:block;color:var(--bad)">الانسحاب من الاتفاقية</button>`);
@@ -3070,7 +3072,7 @@ function sheetHtml() {
   if (s.type === 'img') h = `<div class="img-view"><img src="${s.src}" alt="${esc(s.name)}"></div><h2 style="margin:10px 0 0">${esc(s.name)}</h2><p class="num" style="margin:0">${money(s.price)}</p><button class="btn ghost block" data-act="close">إغلاق</button>`;
   if (s.type === 'stmt') h = stmtSheet(s);
   if (s.type === 'share') h = shareSheet(s);
-  if (s.type === 'agreeDoc') { const u = me(), D = db.agreement; h = `${D ? agreeBody(D) : ''}<p class="sm agree-foot"><b>التوقيع:</b> ${esc(u.agree?.sign || '')} · <b>التاريخ:</b> <span class="num">${fmtD(u.agree?.at || 0, true)}</span></p><button class="btn primary block" data-act="shareAgree">${icon('send', 'sm')} حفظ / مشاركة نسخة</button><button class="btn ghost block" data-act="close">إغلاق</button>` }
+  if (s.type === 'agreeDoc') { const u = me(), D = db.agreement; h = `${D ? agreeBody(D) : ''}${u.agree?.state === 'ok' ? `<p class="sm agree-foot"><b>التوقيع:</b> ${esc(u.agree.sign || '')} · <b>التاريخ:</b> <span class="num">${fmtD(u.agree.at || 0, true)}</span></p><button class="btn primary block" data-act="shareAgree">${icon('send', 'sm')} حفظ / مشاركة نسخة</button>` : '<p class="sm agree-foot muted">لم تُوقَّع بعد.</p>'}<button class="btn ghost block" data-act="close">إغلاق</button>` }
   if (s.type === 'withdraw') { const u = me(); h = `<h2>الانسحاب من الاتفاقية</h2><p class="sm">بالانسحاب ${u.role === 'provider' ? 'يختفي محلك عن العملاء ويتوقف استقبال الطلبات الجديدة' : 'يتوقف استقبال الطلبات الجديدة للتنسيق'}، ويبقى دخولك محدوداً لتسوية المستحقات. العمولات المستحقة قبل الانسحاب ما تسقط.</p><p class="muted sm">تقدر ترجع لاحقاً بالموافقة على الاتفاقية.</p>
     <button class="btn danger block" data-act="doWithdraw">تأكيد الانسحاب</button><button class="btn ghost block" data-act="close">تراجع</button>` }
   if (s.type === 'agreeLog') h = agreeLogSheet();
