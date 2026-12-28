@@ -555,8 +555,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.43';
-const NEED_SERVER = '3.12'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.45';
+const NEED_SERVER = '3.13'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1437,12 +1437,13 @@ function renderCore() {
   if (state.boot === 'auth' || !db) { app.innerHTML = authView() + pre; return }
   const u = me();
   if (u.status !== 'active') { app.innerHTML = header(u, null) + `<main class="main">${pendingView(u)}</main>` + sheetHtml(); return }
-  if (u.agree && u.agree.state !== 'ok' && !db.actedBy) { app.innerHTML = header(u, null) + `<main class="main" id="main">${u.agree.state === 'withdrawn' && !state.agreeRead ? withdrawnView(u) : agreeView(u)}</main>` + sheetHtml(); return }
+  if (u.agree && !['ok', 'trial'].includes(u.agree.state) && !db.actedBy) { app.innerHTML = header(u, null) + `<main class="main" id="main">${u.agree.state === 'withdrawn' && !state.agreeRead ? withdrawnView(u) : agreeView(u)}</main>` + sheetHtml(); return }
   ensureTab();
   const top = state.stack.at(-1);
   const qrb = u.role === 'provider' && !top ? `<button class="qrbtn" data-act="showQr" aria-label="باركود المحل" title="باركود المحل: اعرضه وشاركه">${icon('qr')}<span>باركود</span></button>` : '';
   const strip = db.settings.trial || qrb ? `<div class="strip ${qrb ? 'withqr' : ''}">${db.settings.trial ? `فترة تجريبية · بدون عمولة حتى ${esc(db.settings.trialEnds)}` : 'شارك باركود محلك مع زبائنك'}${qrb}</div>` : '';
-  app.innerHTML = header(u, top) + strip + `<main class="main" id="main">${body(u, top)}</main>` + (top ? '' : nav(u)) + cartBar(top) + sheetHtml();
+  const agNote = db.actedBy && u.agree && !['ok', 'trial'].includes(u.agree.state) && !top ? `<div class="note ${u.agree.state === 'withdrawn' ? 'bad' : 'warn'}" style="margin-bottom:12px">${icon('shield', 'sm')}<span><b>${u.agree.state === 'withdrawn' ? 'هذا الحساب منسحب من الاتفاقية' : 'هذا الحساب ما وقّع الاتفاقية بعد'}</b> (النسخة ${db.agreement?.ver || ''}). ${u.role === 'provider' ? 'المحل مخفي عن العملاء' : 'ما يستقبل طلبات'} لين يدخل صاحبه بجواله ويوقّع. <button class="link" data-act="sheet" data-type="agreeDoc">عرض الاتفاقية</button></span></div>` : '';
+  app.innerHTML = header(u, top) + strip + `<main class="main" id="main">${agNote}${body(u, top)}</main>` + (top ? '' : nav(u)) + cartBar(top) + sheetHtml();
   applyFilters(); hscrolls();
   document.querySelectorAll('details[data-more]').forEach(d => d.addEventListener('toggle', () => { state.moreOpen[d.dataset.more] = d.open })); initMaps(); locStatus();
   if (state.autoLocate && document.querySelector('[data-map]')) { state.autoLocate = false; setTimeout(locateMe, 300) }
@@ -1762,12 +1763,12 @@ function withdrawnView(u) {
     ${u.role === 'provider' ? `${provCommCard(u)}<button class="btn ghost block" data-act="laterAll">${icon('receipt', 'sm')} كشوفات الآجل وتحصيلها</button>` : ''}
     ${card('', `<button class="btn ghost block" data-act="refresh">${icon('refresh', 'sm')} تحديث</button><button class="btn danger block" data-act="logout">${icon('logout', 'sm')} تسجيل الخروج</button>`)}`;
 }
-const agreeTag = x => x.agree === 'ok' ? `<span class="tag good">وقّع النسخة ${x.agreeVer}</span>` : x.agree === 'withdrawn' ? '<span class="tag bad">منسحب من الاتفاقية</span>' : `<span class="tag warn">بانتظار التوقيع${x.agreeVer > 0 ? ' (نسخة جديدة)' : ''}</span>`;
+const agreeTag = x => x.agree === 'trial' ? '<span class="tag accent">اطّلاع · الفترة التجريبية</span>' : x.agree === 'ok' ? `<span class="tag good">وقّع النسخة ${x.agreeVer}</span>` : x.agree === 'withdrawn' ? '<span class="tag bad">منسحب من الاتفاقية</span>' : `<span class="tag warn">بانتظار التوقيع${x.agreeVer > 0 ? ' (نسخة جديدة)' : ''}</span>`;
 function agreeLogSheet() {
   const us = (db.users || []).filter(x => ['provider', 'broker'].includes(x.role) && x.status === 'active' && x.agree), ids = new Set(us.map(x => x.id)), cnt = k => us.filter(x => x.agree === k).length, L = (db.agreeLog || []).filter(r => ids.has(r.userId)).reverse();
-  return `<h2>${icon('receipt', 'sm')} الاتفاقيات · النسخة ${db.settings.agreeVer || 1}</h2>
-    <div class="tiles"><div class="tile"><span>وقّعوا</span><b class="num">${cnt('ok')}</b></div><div class="tile"><span>بانتظار التوقيع</span><b class="num">${cnt('pending')}</b></div><div class="tile"><span>منسحبون</span><b class="num">${cnt('withdrawn')}</b></div></div>
-    <div class="lines">${us.sort((a, b) => ['pending', 'withdrawn', 'ok'].indexOf(a.agree) - ['pending', 'withdrawn', 'ok'].indexOf(b.agree)).map(x => `<div class="line"><span>${esc(x.name)} <span class="muted xs">${x.role === 'provider' ? 'مقدم خدمة' : 'منسّق'}</span></span>${agreeTag(x)}</div>`).join('') || '<p class="muted sm">ما فيه مقدمو خدمة أو منسقون.</p>'}</div>
+  return `<h2>${icon('receipt', 'sm')} الاتفاقيات · النسخة ${db.settings.agreeVer || 1}</h2>${db.settings.agreeTrial ? '<p class="muted sm" style="margin:0 0 8px">الفترة التجريبية شغّالة: الاتفاقية للاطلاع فقط، والتوقيع يصير إلزامياً بعد انتهائها أو إيقافها.</p>' : ''}
+    <div class="tiles"><div class="tile"><span>وقّعوا</span><b class="num">${cnt('ok')}</b></div><div class="tile"><span>${db.settings.agreeTrial ? 'لم يوقّعوا (تجريبي)' : 'بانتظار التوقيع'}</span><b class="num">${cnt('pending') + cnt('trial')}</b></div><div class="tile"><span>منسحبون</span><b class="num">${cnt('withdrawn')}</b></div></div>
+    <div class="lines">${us.sort((a, b) => ['pending', 'trial', 'withdrawn', 'ok'].indexOf(a.agree) - ['pending', 'trial', 'withdrawn', 'ok'].indexOf(b.agree)).map(x => `<div class="line"><span>${esc(x.name)} <span class="muted xs">${x.role === 'provider' ? 'مقدم خدمة' : 'منسّق'}</span></span>${agreeTag(x)}</div>`).join('') || '<p class="muted sm">ما فيه مقدمو خدمة أو منسقون.</p>'}</div>
     ${L.length ? `<h3 style="margin:14px 0 6px">السجل</h3><div class="led-wrap"><table class="led-t"><thead><tr><th>التاريخ</th><th>الاسم</th><th>الإجراء</th></tr></thead><tbody>${L.slice(0, 80).map(r => `<tr><td class="num">${fmtD(r.at, true)}</td><td>${esc(r.name)}${r.sign ? `<br><small class="muted">توقيع: ${esc(r.sign)}</small>` : ''}</td><td>${r.act === 'accept' ? `<span class="tag good">وافق على النسخة ${r.ver}</span>` : '<span class="tag bad">انسحب</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <button class="btn ghost block" data-act="close">إغلاق</button>`;
 }
@@ -1792,7 +1793,9 @@ async function agreeBlob() {
   return await new Promise(r => c.toBlob(r, 'image/png'));
 }
 function agreeCard() {
-  const u = me(); if (!u?.agree || u.agree.state !== 'ok' || u.staff) return '';
+  const u = me(); if (!u?.agree || u.staff) return '';
+  if (u.agree.state === 'trial') return card('اتفاقية المنصة', `<p class="sm" style="margin-top:0"><span class="tag accent">للاطلاع</span> خلال الفترة التجريبية${db.settings.trialEnds ? ` (حتى <span class="num">${esc(db.settings.trialEnds)}</span>)` : ''} التوقيع غير مطلوب. بعد انتهائها تطلع لك الاتفاقية للتوقيع عشان تكمل.</p><button class="btn ghost block" data-act="sheet" data-type="agreeDoc">عرض الاتفاقية</button>`);
+  if (u.agree.state !== 'ok') return db.actedBy ? card('اتفاقية المنصة', `<p class="sm" style="margin-top:0">${u.agree.state === 'withdrawn' ? '<span class="tag bad">منسحب</span> انسحب صاحب الحساب من الاتفاقية.' : '<span class="tag warn">بانتظار التوقيع</span> التوقيع يتم من صاحب الحساب نفسه: أول ما يدخل بجواله ورمزه تطلع له الاتفاقية.'}</p><button class="btn ghost block" data-act="sheet" data-type="agreeDoc">عرض الاتفاقية</button>`) : '';
   return card('اتفاقية المنصة', `<p class="sm" style="margin-top:0">${icon('check', 'xs')} وقّعت النسخة رقم <b>${u.agree.ver}</b> بتاريخ <span class="num">${fmtD(u.agree.at, true)}</span></p>
     <div class="row2"><button class="btn ghost block" data-act="sheet" data-type="agreeDoc">عرض الاتفاقية</button><button class="btn ghost block" data-act="shareAgree">${icon('send', 'sm')} حفظ / مشاركة نسخة</button></div>
     <button class="link" data-act="withdrawAsk" style="margin:8px auto 0;display:block;color:var(--bad)">الانسحاب من الاتفاقية</button>`);
@@ -3070,7 +3073,7 @@ function sheetHtml() {
   if (s.type === 'img') h = `<div class="img-view"><img src="${s.src}" alt="${esc(s.name)}"></div><h2 style="margin:10px 0 0">${esc(s.name)}</h2><p class="num" style="margin:0">${money(s.price)}</p><button class="btn ghost block" data-act="close">إغلاق</button>`;
   if (s.type === 'stmt') h = stmtSheet(s);
   if (s.type === 'share') h = shareSheet(s);
-  if (s.type === 'agreeDoc') { const u = me(), D = db.agreement; h = `${D ? agreeBody(D) : ''}<p class="sm agree-foot"><b>التوقيع:</b> ${esc(u.agree?.sign || '')} · <b>التاريخ:</b> <span class="num">${fmtD(u.agree?.at || 0, true)}</span></p><button class="btn primary block" data-act="shareAgree">${icon('send', 'sm')} حفظ / مشاركة نسخة</button><button class="btn ghost block" data-act="close">إغلاق</button>` }
+  if (s.type === 'agreeDoc') { const u = me(), D = db.agreement; h = `${D ? agreeBody(D) : ''}${u.agree?.state === 'ok' ? `<p class="sm agree-foot"><b>التوقيع:</b> ${esc(u.agree.sign || '')} · <b>التاريخ:</b> <span class="num">${fmtD(u.agree.at || 0, true)}</span></p><button class="btn primary block" data-act="shareAgree">${icon('send', 'sm')} حفظ / مشاركة نسخة</button>` : `<p class="sm agree-foot muted">${u.agree?.state === 'trial' ? 'للاطلاع: التوقيع مطلوب بعد انتهاء الفترة التجريبية.' : 'لم تُوقَّع بعد.'}</p>`}<button class="btn ghost block" data-act="close">إغلاق</button>` }
   if (s.type === 'withdraw') { const u = me(); h = `<h2>الانسحاب من الاتفاقية</h2><p class="sm">بالانسحاب ${u.role === 'provider' ? 'يختفي محلك عن العملاء ويتوقف استقبال الطلبات الجديدة' : 'يتوقف استقبال الطلبات الجديدة للتنسيق'}، ويبقى دخولك محدوداً لتسوية المستحقات. العمولات المستحقة قبل الانسحاب ما تسقط.</p><p class="muted sm">تقدر ترجع لاحقاً بالموافقة على الاتفاقية.</p>
     <button class="btn danger block" data-act="doWithdraw">تأكيد الانسحاب</button><button class="btn ghost block" data-act="close">تراجع</button>` }
   if (s.type === 'agreeLog') h = agreeLogSheet();
@@ -3562,7 +3565,7 @@ const FORMS = {
     const fd = new FormData(f);
     const v = { trial: fd.get('trial') === 'on', trialEnds: fd.get('trialEnds'), platformRate: fd.get('platformRate'), brokerPlatformRate: fd.get('brokerPlatformRate'), brokerRate: fd.get('brokerRate'), dueDay: fd.get('dueDay') }, s = db.settings;
     const changed = ['trialEnds', 'platformRate', 'brokerPlatformRate', 'brokerRate', 'dueDay'].some(k => String(s[k] ?? '') !== String(v[k] ?? '')) || !!s.trial !== v.trial;
-    if (changed && !confirm(`هذا التعديل يُصدر نسخة جديدة من الاتفاقية (رقم ${(s.agreeVer || 1) + 1}).\nكل مقدمي الخدمة والمنسقين لازم يوافقون عليها عند دخولهم، ومن يرفض يُعتبر منسحباً.\nمتابعة؟`)) return;
+    if (changed && !confirm(`هذا التعديل يُصدر نسخة جديدة من الاتفاقية (رقم ${(s.agreeVer || 1) + 1}).\n${v.trial ? 'وما دامت الفترة التجريبية شغّالة تبقى للاطلاع فقط.' : 'كل مقدمي الخدمة والمنسقين لازم يوافقون عليها عند دخولهم، ومن يرفض يُعتبر منسحباً.'}\nمتابعة؟`)) return;
     run('saveSettings', v, changed ? `حُفظت الإعدادات وصدرت الاتفاقية رقم ${(s.agreeVer || 1) + 1}` : 'حُفظت الإعدادات');
   },
   recvPay(f) {
