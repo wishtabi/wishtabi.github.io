@@ -485,6 +485,10 @@ details.more[open] summary{margin-bottom:12px}
 .iconbtn.light{background:var(--bg);color:var(--ink)}
 .stars span{color:var(--line)} .stars span.on{color:var(--accent)}
 .stars.ro{justify-content:flex-start}
+.led-t tr.muted td{color:#B6BCC8} .led-t tr.tot td{background:#EEF0F6} .year-btn{margin-bottom:12px} .yr-t{font-size:13px} .yr-t th,.yr-t td{padding:7px 6px;white-space:nowrap}
+.line-end{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.drop-btn{background:none;border:1px solid #F3C7C7;color:var(--bad,#C62828);border-radius:999px;padding:3px 9px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.line.dropped{opacity:.75}
 .pcard.dir{display:flex;align-items:center;gap:10px;background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:10px 12px}
 .pcard.dir b{display:block} .pcard.dir small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pav.dim{opacity:.55}
@@ -564,8 +568,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.52';
-const NEED_SERVER = '3.18'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.54';
+const NEED_SERVER = '3.19'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1810,6 +1814,94 @@ function withdrawnView(u) {
     ${card('', `<button class="btn ghost block" data-act="refresh">${icon('refresh', 'sm')} تحديث</button><button class="btn danger block" data-act="logout">${icon('logout', 'sm')} تسجيل الخروج</button>`)}`;
 }
 const agreeTag = x => x.agree === 'trial' ? '<span class="tag accent">اطّلاع · الفترة التجريبية</span>' : x.agree === 'ok' ? `<span class="tag good">وقّع النسخة ${x.agreeVer}</span>` : x.agree === 'withdrawn' ? '<span class="tag bad">منسحب من الاتفاقية</span>' : `<span class="tag warn">بانتظار التوقيع${x.agreeVer > 0 ? ' (نسخة جديدة)' : ''}</span>`;
+/* ============================================================
+   التقرير السنوي: لطالب الخدمة (مشترياته)، ومقدم الخدمة (دخله)، والمدير (المنصة)
+   ============================================================ */
+const yearOf = o => new Date(o.deliveredAt || o.createdAt).getFullYear();
+function yearOrders() {
+  const u = me(), done = db.orders.filter(o => ['delivered', 'closed'].includes(o.status));
+  return u.role === 'admin' ? done : u.role === 'provider' ? done.filter(o => o.providerId === u.id) : done.filter(o => o.customerId === u.id);
+}
+function yearBtn() {
+  const u = me(); if (!['customer', 'provider', 'admin'].includes(u.role) || (u.staff && !u.staff.manager)) return '';
+  if (!yearOrders().length) return '';
+  return `<button class="btn ghost block year-btn" data-act="yearOpen">${icon('chart', 'sm')} التقرير السنوي</button>`;
+}
+function yearData(Y) {
+  const u = me(), role = u.role, os = yearOrders().filter(o => yearOf(o) === Y);
+  const amt = o => role === 'customer' ? o.total : o.subtotal, fee = o => role === 'admin' ? o.platformFee : role === 'provider' ? o.platformFee + o.brokerFee : 0;
+  const M = Array.from({ length: 12 }, () => ({ n: 0, amt: 0, later: 0, fee: 0 }));
+  const G = {};
+  os.forEach(o => {
+    const m = M[new Date(o.deliveredAt || o.createdAt).getMonth()]; m.n++; m.amt += amt(o); m.fee += fee(o); if (o.pay === 'later') m.later += amt(o);
+    const gk = role === 'provider' ? o.customerId : o.providerId, gn = role === 'provider' ? o.customerName : o.providerName;
+    (G[gk] = G[gk] || { name: gn || '—', n: 0, amt: 0 }); G[gk].n++; G[gk].amt += amt(o);
+  });
+  const r2 = v => Math.round(v * 100) / 100; M.forEach(m => { m.amt = r2(m.amt); m.later = r2(m.later); m.fee = r2(m.fee) });
+  const T = M.reduce((a, m) => ({ n: a.n + m.n, amt: r2(a.amt + m.amt), later: r2(a.later + m.later), fee: r2(a.fee + m.fee) }), { n: 0, amt: 0, later: 0, fee: 0 });
+  const groups = Object.values(G).map(g => Object.assign(g, { amt: r2(g.amt) })).sort((a, b) => b.amt - a.amt);
+  const L = role === 'customer' ? { amt: 'المشتريات', fee: '', grp: 'حسب المحل', title: 'مشترياتي' } : role === 'provider' ? { amt: 'الدخل', fee: 'العمولة', grp: 'حسب العميل', title: 'دخل المحل' } : { amt: 'المبيعات', fee: 'عمولة المنصة', grp: 'حسب المحل', title: 'المنصة' };
+  return { Y, M, T, groups, L, role, name: role === 'admin' ? 'منصة «وش تبي»' : u.name };
+}
+function yearSheet(s) {
+  const years = [...new Set(yearOrders().map(yearOf))].sort((a, b) => b - a), Y = years.includes(s.y) ? s.y : years[0];
+  if (!Y) return '<p class="muted">ما فيه طلبات منفّذة بعد.</p><button class="btn ghost block" data-act="close">إغلاق</button>';
+  const nn = v => (Math.round(v * 100) / 100).toLocaleString('en-US');
+  const D = yearData(Y), best = D.M.reduce((b, m, i) => m.amt > D.M[b].amt ? i : b, 0);
+  return `<h2>${icon('chart', 'sm')} التقرير السنوي · ${D.L.title}</h2>
+    ${years.length > 1 ? `<div class="chips" style="margin-bottom:8px">${years.map(y => `<button class="chip ${y === Y ? 'on' : ''}" data-act="yearPick" data-k="${y}">${y}</button>`).join('')}</div>` : ''}
+    <div class="tiles"><div class="tile hl"><span>${D.L.amt} ${Y}</span><b class="num">${money(D.T.amt)}</b><small>${D.T.n} طلب</small></div>
+      <div class="tile"><span>${D.L.fee || 'منه آجل'}</span><b class="num">${money(D.L.fee ? D.T.fee : D.T.later)}</b><small>${D.T.amt && D.M[best].amt ? `أعلى شهر: ${AR_MONTHS[best]}` : ''}</small></div></div>
+    <div class="led-wrap"><table class="led-t yr-t"><thead><tr><th>الشهر</th><th>الطلبات</th><th>${D.L.amt} <small>ر.س</small></th><th>آجل</th>${D.L.fee ? `<th>${D.L.fee}</th>` : ''}</tr></thead>
+    <tbody>${D.M.map((m, i) => `<tr class="${m.n ? '' : 'muted'}"><td>${AR_MONTHS[i]}</td><td class="num">${m.n || '—'}</td><td class="num">${m.n ? nn(m.amt) : '—'}</td><td class="num">${m.later ? nn(m.later) : '—'}</td>${D.L.fee ? `<td class="num">${m.fee ? nn(m.fee) : '—'}</td>` : ''}</tr>`).join('')}
+    <tr class="tot"><td><b>الإجمالي</b></td><td class="num"><b>${D.T.n}</b></td><td class="num"><b>${nn(D.T.amt)}</b></td><td class="num"><b>${nn(D.T.later)}</b></td>${D.L.fee ? `<td class="num"><b>${nn(D.T.fee)}</b></td>` : ''}</tr></tbody></table></div>
+    ${D.groups.length ? `<h3 style="margin:14px 0 6px">${D.L.grp}</h3><div class="lines">${D.groups.slice(0, 10).map(g => `<div class="line"><span>${esc(g.name)} <span class="muted xs">(${g.n})</span></span><b class="num">${money(g.amt)}</b></div>`).join('')}</div>` : ''}
+    <button class="btn primary block" data-act="yearShare" data-k="${Y}" style="margin-top:12px">${icon('send', 'sm')} حفظ / مشاركة التقرير</button>
+    <button class="btn ghost block" data-act="close">إغلاق</button>`;
+}
+async function yearBlob(Y) {
+  try { await document.fonts.load('700 30px Tajawal'); await document.fonts.load('400 26px Tajawal') } catch (e) { }
+  const D = yearData(Y), n = v => (Math.round(v * 100) / 100).toLocaleString('en-US');
+  const W = 1080, P = 56, CW = W - 2 * P, F = "'Tajawal','Segoe UI',Tahoma,Arial,sans-serif", RH = 50;
+  const C = { ink: '#1F2937', mut: '#6B7280', line: '#E3E6EE', navy: '#1D2A4D', acc: '#EB8420', red: '#C62828', grn: '#2E7D32' };
+  const GR = D.groups.slice(0, 10), tableTop = 560, gTop = tableTop + 56 + 13 * RH + 70;
+  const H = gTop + (GR.length ? 60 + GR.length * 46 + 30 : 0) + 120;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.direction = 'rtl';
+  const rr = (X, Y2, w, h, r, fill, stroke) => { x.beginPath(); x.roundRect ? x.roundRect(X, Y2, w, h, r) : x.rect(X, Y2, w, h); if (fill) { x.fillStyle = fill; x.fill() } if (stroke) { x.strokeStyle = stroke; x.lineWidth = 2; x.stroke() } };
+  const Tx = (t, X, Y2, o = {}) => { x.font = `${o.b ? 700 : 400} ${o.s || 26}px ${F}`; x.fillStyle = o.c || C.ink; x.textAlign = o.a || 'right'; x.direction = o.ltr ? 'ltr' : 'rtl'; let s2 = String(t); if (o.max && x.measureText(s2).width > o.max) { while (s2.length > 1 && x.measureText(s2 + '…').width > o.max) s2 = s2.slice(0, -1); s2 += '…' } x.fillText(s2, X, Y2); x.direction = 'rtl' };
+  x.fillStyle = '#F5F6FA'; x.fillRect(0, 0, W, H); x.fillStyle = C.navy; x.fillRect(0, 0, W, 200);
+  rr(P, 58, 84, 72, 18, C.acc); Tx('؟', P + 42, 112, { s: 52, b: 1, c: '#fff', a: 'center' });
+  Tx('وش تبي', W - P, 104, { s: 58, b: 1, c: '#fff' }); Tx(`التقرير السنوي ${Y} · ${D.L.title}`, W - P, 160, { s: 30, c: 'rgba(255,255,255,.88)' });
+  rr(P - 20, 226, CW + 40, H - 226 - 70, 26, '#fff');
+  Tx(D.name, W - P, 292, { s: 32, b: 1, max: CW });
+  const tiles = [[`إجمالي ${D.L.amt}`, D.T.amt, C.ink, '#F3F4F8'], ['عدد الطلبات', D.T.n, C.navy, '#EEF1F8'], D.L.fee ? [D.L.fee, D.T.fee, C.acc, '#FFF4E8'] : ['منه آجل', D.T.later, C.red, '#FDECEC']];
+  const tw = (CW - 40) / 3;
+  tiles.forEach(([k, v, col, bg], i) => { const X = W - P - i * (tw + 20) - tw; rr(X, 330, tw, 150, 20, bg); Tx(k, X + tw / 2, 374, { s: 23, c: C.mut, a: 'center' }); Tx(n(v), X + tw / 2, 438, { s: 44, b: 1, c: col, a: 'center', ltr: 1 }); if (i !== 1) Tx('ر.س', X + tw / 2, 468, { s: 20, c: C.mut, a: 'center' }) });
+  const cols = [['الشهر', 0], ['الطلبات', 130], [D.L.amt, 190], ['آجل', 170]]; if (D.L.fee) cols.push([D.L.fee, 170]);
+  cols[0][1] = CW - cols.reduce((a, c2) => a + c2[1], 0);
+  const cx = []; let e = W - P; cols.forEach(([, w]) => { cx.push([e, e - w]); e -= w }); const mid = i => (cx[i][0] + cx[i][1]) / 2;
+  let y = tableTop; rr(P, y, CW, 56, 12, C.navy); cols.forEach(([h], i) => Tx(h, mid(i), y + 37, { s: 23, b: 1, c: '#fff', a: 'center' })); y += 56;
+  D.M.forEach((m, i) => {
+    if (i % 2) { x.fillStyle = '#F7F8FB'; x.fillRect(P, y, CW, RH) }
+    const by = y + 33, mc = m.n ? C.ink : '#B6BCC8';
+    Tx(AR_MONTHS[i], cx[0][0] - 16, by, { s: 24, b: 1, c: mc });
+    Tx(m.n || '—', mid(1), by, { s: 23, a: 'center', ltr: 1, c: mc }); Tx(m.n ? n(m.amt) : '—', mid(2), by, { s: 24, b: 1, a: 'center', ltr: 1, c: mc });
+    Tx(m.later ? n(m.later) : '—', mid(3), by, { s: 23, a: 'center', ltr: 1, c: m.later ? C.red : '#B6BCC8' });
+    if (D.L.fee) Tx(m.fee ? n(m.fee) : '—', mid(4), by, { s: 23, a: 'center', ltr: 1, c: m.fee ? C.acc : '#B6BCC8' });
+    x.strokeStyle = C.line; x.lineWidth = 1; x.beginPath(); x.moveTo(P, y + RH); x.lineTo(W - P, y + RH); x.stroke(); y += RH;
+  });
+  x.fillStyle = '#EEF0F6'; x.fillRect(P, y, CW, RH);
+  Tx('الإجمالي', cx[0][0] - 16, y + 33, { s: 25, b: 1 }); Tx(D.T.n, mid(1), y + 33, { s: 24, b: 1, a: 'center', ltr: 1 }); Tx(n(D.T.amt), mid(2), y + 33, { s: 25, b: 1, a: 'center', ltr: 1 });
+  Tx(n(D.T.later), mid(3), y + 33, { s: 24, b: 1, a: 'center', ltr: 1, c: C.red }); if (D.L.fee) Tx(n(D.T.fee), mid(4), y + 33, { s: 24, b: 1, a: 'center', ltr: 1, c: C.acc });
+  y += RH; x.strokeStyle = C.line; x.lineWidth = 1; cx.slice(1).forEach(([ed]) => { x.beginPath(); x.moveTo(ed, tableTop + 56); x.lineTo(ed, y); x.stroke() }); rr(P, tableTop, CW, y - tableTop, 12, null, C.line);
+  if (GR.length) {
+    y = gTop; Tx(D.L.grp, W - P, y, { s: 30, b: 1 }); y += 30; const mx = Math.max(...GR.map(g => g.amt)) || 1;
+    GR.forEach(g => { y += 46; Tx(`${g.name}`, W - P, y, { s: 24, max: 380 }); Tx(`(${g.n})`, W - P - 400, y, { s: 20, c: C.mut });
+      const bw = (CW - 620) * g.amt / mx; rr(P + 170, y - 20, Math.max(6, bw), 18, 9, '#F2B37A'); Tx(n(g.amt), P, y, { s: 24, b: 1, a: 'left', ltr: 1 }) });
+  }
+  Tx('wishtabi.github.io · وش تبي', W / 2, H - 28, { s: 24, c: '#9CA3AF', a: 'center' });
+  return await new Promise(r => c.toBlob(r, 'image/png'));
+}
 function agreeLogSheet() {
   const us = (db.users || []).filter(x => ['provider', 'broker'].includes(x.role) && x.status === 'active' && x.agree), ids = new Set(us.map(x => x.id)), cnt = k => us.filter(x => x.agree === k).length, L = (db.agreeLog || []).filter(r => ids.has(r.userId)).reverse();
   return `<h2>${icon('receipt', 'sm')} الاتفاقيات · النسخة ${db.settings.agreeVer || 1}</h2>${db.settings.agreeTrial ? '<p class="muted sm" style="margin:0 0 8px">الفترة التجريبية شغّالة: الاتفاقية للاطلاع فقط، والتوقيع يصير إلزامياً بعد انتهائها أو إيقافها.</p>' : ''}
@@ -1985,6 +2077,7 @@ VIEWS.account = u => `
     <label class="fld" for="pf-name"><span>الاسم</span><input id="pf-name" name="name" value="${esc(u.name)}" required></label>
     <label class="fld" for="pf-phone"><span>رقم الجوال</span><input id="pf-phone" type="tel" dir="ltr" value="${esc(u.phone)}" disabled></label>
     <button class="btn dark block">حفظ البيانات</button></form>`)}
+  ${yearBtn()}
   ${card('عناويني', `${myAddrs().map(a => `<div class="addr"><span class="pav">${icon('pin')}</span><div class="addr-b"><b>${esc(a.label)} ${a.id === defAddr()?.id ? '<span class="tag good">الأساسي</span>' : ''}</b>
       <span class="muted sm">حي ${esc(a.district)}${a.details ? `، ${esc(a.details)}` : ''}</span>
       ${a.nat ? `<span class="muted xs">العنوان الوطني: <span class="nat">${esc(a.nat)}</span></span>` : ''}
@@ -2175,7 +2268,10 @@ function loadPhoto(id) {
     .finally(() => { const t = state.stack.at(-1); if (t && t.v === 'order' && t.id === id) render() });
 }
 function contentCard(o) {
-  if (o.type === 'menu') return card('الأصناف', `<div class="lines">${o.items.map((i, x) => `<div class="line"><span>${itemLabel(i, o, x)} <span class="muted">× ${fmtQty(i.qty, i, itemCat(i, { cat: o.cat }))}</span></span><span class="num">${money(i.price * i.qty)}</span></div>`).join('')}</div>
+  const u = me(), canDrop = u.role === 'provider' && o.providerId === u.id && ['new', 'accepted', 'in_progress'].includes(o.status) && o.items.length > 1;
+  if (o.type === 'menu') return card('الأصناف', `<div class="lines">${o.items.map((i, x) => `<div class="line"><span>${itemLabel(i, o, x)} <span class="muted">× ${fmtQty(i.qty, i, itemCat(i, { cat: o.cat }))}</span></span><span class="line-end"><span class="num">${money(i.price * i.qty)}</span>${canDrop ? `<button class="drop-btn" data-act="dropAsk" data-id="${o.id}" data-k="${x}" aria-label="${esc(i.name)} غير متوفر">✕ غير متوفر</button>` : ''}</span></div>`).join('')}
+    ${(o.dropped || []).map(d => `<div class="line dropped"><span><s>${esc(d.name)}</s> <span class="muted">× ${d.qty}</span> <span class="tag bad">غير متوفر</span></span><span class="num"><s>${money(d.price * d.qty)}</s></span></div>`).join('')}</div>
+    ${(o.dropped || []).length && u.id === o.customerId ? `<p class="muted xs" style="margin:6px 2px 0">حذف المحل الأصناف غير المتوفرة، والمبلغ تعدّل تلقائياً.</p>` : ''}
     ${o.text ? `<div class="note">${icon('chat', 'sm')}<span>${showTr(o.text, o.textTr)}</span></div>` : ''}<div class="meta-row">${icon('truck', 'xs')} ${fulfilLabel(o)} · ${icon('clock', 'xs')} ${esc(o.when)}</div>`);
   let ph = '';
   if (o.hasPhoto) { if (state.photos[o.id] === undefined) { loadPhoto(o.id); ph = '<div class="spin" role="status" aria-label="جارٍ تحميل الصورة"></div>' } else if (state.photos[o.id]) ph = `<img class="photo" src="${state.photos[o.id]}" alt="صورة مرفقة بالطلب">` }
@@ -2391,7 +2487,7 @@ VIEWS.p_income = u => {
   const sum = a => a.reduce((s, o) => s + o.subtotal, 0);
   const today = mine.filter(o => (o.deliveredAt || o.createdAt) >= day), month = mine.filter(o => (o.deliveredAt || o.createdAt) >= mon);
   const comm = mine.reduce((s, o) => s + o.platformFee + o.brokerFee, 0), due = mine.filter(isDue);
-  return `<div class="tiles"><div class="tile hl"><span>دخل اليوم</span><b class="num">${money(sum(today))}</b><small>${today.length} طلب</small></div>
+  return `${yearBtn()}<div class="tiles"><div class="tile hl"><span>دخل اليوم</span><b class="num">${money(sum(today))}</b><small>${today.length} طلب</small></div>
     <div class="tile"><span>دخل الشهر</span><b class="num">${money(sum(month))}</b><small>${month.length} طلب</small></div>
     <div class="tile"><span>تقييمك</span><b class="num">${u.ratingCount ? avg(u).toFixed(1) : '—'}</b><small>من ${u.ratingCount} تقييم</small></div>
     <div class="tile"><span>العمولة المستحقة</span><b class="num">${money(comm)}</b><small>${db.settings.trial ? 'مجانية في التجربة' : 'للمنصة والمنسّق'}</small></div></div>
@@ -2596,7 +2692,7 @@ VIEWS.a_overview = u => {
   const os = db.orders, done = os.filter(o => ['delivered', 'closed'].includes(o.status)), us = db.users || [], s = db.settings;
   const byCat = CATS.map(c => ({ c, n: os.filter(o => o.cat === c.id).length })).filter(x => x.n).sort((a, b) => b.n - a.n), mx = Math.max(1, ...byCat.map(x => x.n));
   if (state.dashOpen === undefined) state.dashOpen = lsGet('weshtabi_dash') === '1';
-  if (state.dashOpen) return dashCard();
+  if (state.dashOpen) return dashCard() + yearBtn();
   /* كل قسم شريط صغير؛ يفتح لحاله بملء الشاشة وله زر إغلاق */
   const mk = mKey(Date.now()), feeM = done.filter(o => mKey(o.deliveredAt || o.createdAt) === mk).reduce((a, o) => a + commFee(o), 0);
   const fold = (key, ic, title, sub, val, html) => state.ovOpen === key
@@ -2604,7 +2700,7 @@ VIEWS.a_overview = u => {
     : `<button type="button" class="ov-mini" data-act="ovOpen" data-k="${key}"><span class="dm-ic">${icon(ic)}</span><span class="dm-t"><b>${title}</b><small>${sub}</small></span>${val ? `<b class="num dm-v">${val}</b>` : ''}<span class="dm-go">‹</span></button>`;
   const secs = { comm: () => fold('comm', 'wallet', 'العمولات', 'يومي · أسبوعي · شهري · سنوي', `${n2(feeM)} <small>ر.س</small>`, commCard(done)), settle: () => fold('settle', 'receipt', 'تسوية العمولات الشهرية', `حسب الشهر · السداد قبل يوم ${dueDayOf()}`, '', settleCard()), acct: () => fold('acct', 'user', 'حسابي', 'الرمز السري وتسجيل الخروج', '', accountCard()) };
   if (state.ovOpen && secs[state.ovOpen]) return secs[state.ovOpen]();
-  return `${dashCard()}${s.trial ? `<div class="note info">${icon('shield', 'sm')} فترة التجربة مفعّلة حتى ${esc(s.trialEnds)}، والعمولة صفر على الطلبات الجديدة.</div>` : ''}
+  return `${dashCard()}${yearBtn()}${s.trial ? `<div class="note info">${icon('shield', 'sm')} فترة التجربة مفعّلة حتى ${esc(s.trialEnds)}، والعمولة صفر على الطلبات الجديدة.</div>` : ''}
   <div class="ov-list">${secs.comm()}${secs.settle()}${secs.acct()}</div>`;
 };
 /* عمولات المنصة: تُحسب عند التسليم، وفق النسب السارية وقت إنشاء الطلب */
@@ -3171,6 +3267,13 @@ function sheetHtml() {
   if (s.type === 'withdraw') { const u = me(); h = `<h2>الانسحاب من الاتفاقية</h2><p class="sm">بالانسحاب ${u.role === 'provider' ? 'يختفي محلك عن العملاء ويتوقف استقبال الطلبات الجديدة' : 'يتوقف استقبال الطلبات الجديدة للتنسيق'}، ويبقى دخولك محدوداً لتسوية المستحقات. العمولات المستحقة قبل الانسحاب ما تسقط.</p><p class="muted sm">تقدر ترجع لاحقاً بالموافقة على الاتفاقية.</p>
     <button class="btn danger block" data-act="doWithdraw">تأكيد الانسحاب</button><button class="btn ghost block" data-act="close">تراجع</button>` }
   if (s.type === 'agreeLog') h = agreeLogSheet();
+  if (s.type === 'year') h = yearSheet(s);
+  if (s.type === 'drop') { const o = O(s.id), it = o?.items[s.idx]; h = it ? `<h2>«${esc(it.name)}» غير متوفر؟</h2>
+    <p class="sm">ينحذف من الطلب، والمبلغ ينقص <b class="num">${money(it.price * it.qty)}</b> ويصير <b class="num">${money(Math.round((o.total - it.price * it.qty) * 100) / 100)}</b>، ويوصل العميل إشعار في سجل الطلب.</p>
+    <form data-form="dropItem" data-id="${o.id}" data-k="${s.idx}" data-item="${esc(it.id)}" class="stack">
+      <label class="fld" for="dr-n"><span>رسالة للعميل (اختياري)</span><input id="dr-n" name="note" maxlength="200" placeholder="مثلاً: خلص، وعندنا بديل نوع ثاني لو تبي"></label>
+      <label class="toggle-row" for="dr-m"><span><b>اجعله «غير متوفر» في قائمتي</b><small class="muted">عشان ما يطلبه غيره لين ترجّعه</small></span><input type="checkbox" id="dr-m" name="markOut" checked></label>
+      <button class="btn danger block">احذفه من الطلب</button></form><button class="btn ghost block" data-act="close">تراجع</button>` : '' }
   if (s.type === 'dirImport') h = `<h2>استيراد محلات للدليل</h2><p class="muted sm">الصق القائمة، كل محل في سطر: <b>الاسم | النوع | الموقع | الهاتف | العنوان المختصر</b> (الأخير اختياري). سطر العناوين والأرقام الوهمية تنتجاهل، والمحل المكرر ما يتكرر.</p>
     <form data-form="dirImport" class="stack"><label class="fld" for="di-d"><span>الحي</span><select id="di-d" name="district">${(db.settings.districts || []).map(x => `<option>${esc(x)}</option>`).join('')}</select></label>
     <label class="fld" for="di-t"><span>القائمة</span><textarea id="di-t" name="text" rows="9" dir="auto" required placeholder="تموينات روابي اليرموك | تموينات | QM6H+8F8، السعادة، الرياض | 054 441 4466"></textarea></label>
@@ -3313,6 +3416,10 @@ const ACT = {
     if (d.type === 'shopLoc') { state.locForm = { lat: me().loc?.lat || null, lng: me().loc?.lng || null }; state.autoLocate = !hasLoc(state.locForm) }
     if (d.type === 'catalog') state.filters.cat = ''; state.sheet = { type: d.type, id: d.id ? (['item', 'resetPin', 'addr', 'editUser', 'staffPin'].includes(d.type) ? d.id : +d.id) : undefined }; render() },
   close() { state.sheet = null; render() },
+  yearOpen() { state.sheet = { type: 'year', y: new Date().getFullYear() }; render() },
+  yearPick(d) { state.sheet = { type: 'year', y: Number(d.k) }; render() },
+  async yearShare(d) { const Y = Number(d.k), D = yearData(Y); toast('يجهّز التقرير…'); shareImage(await yearBlob(Y), `annual-report-${Y}.png`, `التقرير السنوي ${Y} · ${D.name}\n${D.L.amt}: ${m2(D.T.amt)} · ${D.T.n} طلب${D.L.fee ? `\n${D.L.fee}: ${m2(D.T.fee)}` : ''}\n— وش تبي`, '', `التقرير السنوي ${Y}`) },
+  dropAsk(d) { state.sheet = { type: 'drop', id: Number(d.id), idx: Number(d.k) }; render() },
   actStatus(d) { if (d.k === 'rejected' && !confirm('رفض طلب الانضمام؟')) return; run('actStatus', { status: d.k }, d.k === 'active' ? 'تم الاعتماد ✓ هذي الحين صفحته الفعلية' : 'تم رفض الطلب') },
   regDir(d) { const r = state.reg, x = (state.config?.directory || []).find(y => y.id === d.id); if (!x) return; if (r.dirId === x.id) { r.dirId = '' } else { r.dirId = x.id; r.name = x.name } render() },
   dirInvite(d) {
@@ -3681,6 +3788,10 @@ const FORMS = {
   dirImport(f) {
     const fd = new FormData(f);
     run('dirImport', { text: fd.get('text'), district: fd.get('district') }, j => `أُضيف ${j.added} محل${j.skipped ? ` · ${j.skipped} موجود من قبل` : ''}${j.nocat ? ` · ${j.nocat} بدون نوع (حدّده يدوياً)` : ''}`, () => { state.sheet = null });
+  },
+  dropItem(f) {
+    const fd = new FormData(f);
+    run('dropItem', { id: Number(f.dataset.id), idx: Number(f.dataset.k), itemId: f.dataset.item, note: String(fd.get('note') || '').trim(), markOut: fd.get('markOut') === 'on' }, 'انحذف الصنف وتعدّل المبلغ', () => { state.sheet = null });
   },
   settings(f) {
     const fd = new FormData(f);
