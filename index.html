@@ -564,8 +564,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.50';
-const NEED_SERVER = '3.16'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.52';
+const NEED_SERVER = '3.18'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1327,6 +1327,28 @@ async function quietSync() {
   try { await call('sync'); render(); checkAlerts() } catch (e) { if (!token) render() }
 }
 setInterval(quietSync, 20000);
+/* المحادثة مباشرة: وأنت فاتح الطلب، نتحقق من الرسائل الجديدة كل 5 ثوانٍ بدون ما يضيع اللي تكتبه */
+let chatBusy = false;
+async function chatTick() {
+  const top = state.stack.at(-1);
+  if (chatBusy || state.boot !== 'ready' || state.busy || !top || top.v !== 'order' || document.visibilityState !== 'visible') return;
+  const o = O(top.id); if (!o || !o.providerId || ['closed', 'cancelled', 'rejected'].includes(o.status)) return;
+  chatBusy = true;
+  try {
+    const j = await call('chatPoll', { id: o.id, n: o.messages.length });
+    if (j.messages && state.stack.at(-1)?.id === top.id) {
+      const inp0 = document.getElementById('chat-text'), val = inp0 ? inp0.value : null, focused = document.activeElement === inp0, pos = inp0 ? inp0.selectionStart : 0;
+      const fresh = j.messages.length > o.messages.length && !j.messages.at(-1).mine;
+      o.messages = j.messages; if (j.status) o.status = j.status;
+      if (!state.sheet) render();
+      const inp = document.getElementById('chat-text');
+      if (inp && val != null) { inp.value = val; if (focused) { inp.focus(); try { inp.setSelectionRange(pos, pos) } catch (e) { } } }
+      const box = document.querySelector('.msgs'); if (box) box.scrollTop = box.scrollHeight;
+      if (fresh) chime();
+    }
+  } catch (e) { } finally { chatBusy = false }
+}
+setInterval(chatTick, 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') quietSync() });
 
 /* ============================================================
@@ -1825,6 +1847,20 @@ function agreeCard() {
     <button class="link" data-act="withdrawAsk" style="margin:8px auto 0;display:block;color:var(--bad)">الانسحاب من الاتفاقية</button>`);
 }
 function pendingView(u) {
+  if (db.actedBy && u.status === 'pending') {
+    const D = (db.directory || []).find(d => d.id === u.dirId), rows = [
+      ['نوع الحساب', ROLE[u.role]], ['الاسم', esc(u.name)], ['الجوال', `<span dir="ltr">${esc(u.phone || '')}</span>`],
+      u.role === 'provider' ? ['الخدمات', (u.cats || []).map(c => CAT(c).name).join('، ')] : null,
+      u.role === 'provider' && u.hours ? ['أوقات العمل', esc(u.hours)] : null,
+      u.role === 'courier' && u.vehicle ? ['المركبة', esc(u.vehicle)] : null,
+      u.districts?.length ? ['الأحياء', u.districts.map(x => esc(distLabel ? distLabel(x) : x)).join('، ')] : null,
+      u.address?.district ? ['الحي', esc(u.address.district)] : null,
+      u.details ? ['تفاصيل', esc(u.details)] : null,
+      D ? ['يطالب بمحل من الدليل', `<b>${esc(D.name)}</b><br><small class="muted">${esc(D.loc || '')}${D.phone ? ` · <span dir="ltr">${esc(D.phone)}</span>` : ''}</small>`] : null].filter(Boolean);
+    return `<div class="note warn" style="margin-bottom:12px">${icon('shield', 'sm')}<span><b>مراجعة قبل الاعتماد.</b> هذا الحساب ما تفعّل بعد، فما فيه طلبات ولا صفحات يعرضها. هذي بياناته كما سجّلها.</span></div>
+      ${card(`طلب انضمام: ${esc(u.name)}`, `<div class="lines">${rows.map(([k, v]) => `<div class="line"><span class="muted">${k}</span><span style="text-align:start">${v}</span></div>`).join('')}</div>
+      <div class="row2" style="margin-top:12px"><button class="btn primary block" data-act="actStatus" data-k="active">${icon('check', 'sm')} اعتمده</button><button class="btn danger block" data-act="actStatus" data-k="rejected">ارفضه</button></div>`)}`;
+  }
   return card('حسابك بانتظار الاعتماد', `<p>استلمنا طلب انضمامك باسم <b>${esc(u.name)}</b> كـ${ROLE[u.role]}. بعد ما تعتمده إدارة المنصة تظهر لك الطلبات.</p>
     <button class="btn primary block" data-act="refresh">${icon('refresh', 'sm')} تحقق من الحالة</button><button class="btn ghost block" data-act="logout">${icon('logout', 'sm')} تسجيل الخروج</button>`);
 }
@@ -3277,6 +3313,7 @@ const ACT = {
     if (d.type === 'shopLoc') { state.locForm = { lat: me().loc?.lat || null, lng: me().loc?.lng || null }; state.autoLocate = !hasLoc(state.locForm) }
     if (d.type === 'catalog') state.filters.cat = ''; state.sheet = { type: d.type, id: d.id ? (['item', 'resetPin', 'addr', 'editUser', 'staffPin'].includes(d.type) ? d.id : +d.id) : undefined }; render() },
   close() { state.sheet = null; render() },
+  actStatus(d) { if (d.k === 'rejected' && !confirm('رفض طلب الانضمام؟')) return; run('actStatus', { status: d.k }, d.k === 'active' ? 'تم الاعتماد ✓ هذي الحين صفحته الفعلية' : 'تم رفض الطلب') },
   regDir(d) { const r = state.reg, x = (state.config?.directory || []).find(y => y.id === d.id); if (!x) return; if (r.dirId === x.id) { r.dirId = '' } else { r.dirId = x.id; r.name = x.name } render() },
   dirInvite(d) {
     const x = (db.directory || []).find(y => y.id === d.id); if (!x) return;
