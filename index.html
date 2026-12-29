@@ -485,6 +485,7 @@ details.more[open] summary{margin-bottom:12px}
 .iconbtn.light{background:var(--bg);color:var(--ink)}
 .stars span{color:var(--line)} .stars span.on{color:var(--accent)}
 .stars.ro{justify-content:flex-start}
+.sup-u{border:1px solid var(--line);border-radius:14px;padding:10px 12px} .sup-grp summary{cursor:pointer;font-weight:700;padding:8px 0} .chip.dis{opacity:.5}
 .led-t tr.muted td{color:#B6BCC8} .led-t tr.tot td{background:#EEF0F6} .year-btn{margin-bottom:12px} .yr-t{font-size:13px} .yr-t th,.yr-t td{padding:7px 6px;white-space:nowrap}
 .line-end{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .drop-btn{background:none;border:1px solid #F3C7C7;color:var(--bad,#C62828);border-radius:999px;padding:3px 9px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
@@ -568,8 +569,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.54';
-const NEED_SERVER = '3.19'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.55';
+const NEED_SERVER = '3.20'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1443,7 +1444,7 @@ const TABS = {
   admin: [{ k: 'a_users', l: 'المستخدمون', i: 'users' }, { k: 'a_orders', l: 'الطلبات', i: 'receipt' }, { k: 'a_overview', l: 'نظرة عامة', i: 'chart' }, { k: 'a_cities', l: 'المدن', i: 'pin' }, { k: 'a_settings', l: 'الإعدادات', i: 'sliders' }]
 };
 const STAFF_TABS = [{ k: 'p_orders', l: 'الطلبات', i: 'receipt' }, { k: 'p_menu', l: 'القائمة', i: 'menu', menuOnly: true }, { k: 'p_mine', l: 'إنجازي', i: 'chart' }];
-const tabsFor = u => (u.staff && !u.staff.manager ? STAFF_TABS : TABS[u.role] || []).filter(t => !t.menuOnly || catsOf(u).some(c => CAT(c).hasMenu));
+const tabsFor = u => (u.staff && !u.staff.manager ? STAFF_TABS : TABS[u.role] || []).filter(t => !t.menuOnly || catsOf(u).some(c => CAT(c).hasMenu)).concat(db?.sup && ['customer', 'broker'].includes(u.role) ? [{ k: 's_sup', l: 'إشراف الحي', i: 'shield' }] : []);
 function ensureTab() { const u = me(); if (!tabsFor(u).some(t => t.k === state.tab)) state.tab = (tabsFor(u)[0] || {}).k }
 const provTargeted = o => o.status === 'new' && (o.providerId === me().id || o.targetedToMe);
 const provOpen = o => o.status === 'new' && !o.providerId && !o.targetedToMe;
@@ -2099,6 +2100,28 @@ function categoryView(id) {
   ${dirSection(id, d)}`;
 }
 /* محلات الحي غير المسجّلة: تظهر للعميل مع موقعها، ويقدر يدعوها للتطبيق */
+/* ============================================================
+   إشراف الحي: تبويب يظهر للمستخدم المكلَّف بأحياء
+   ============================================================ */
+VIEWS.s_sup = u => {
+  const S = db.sup; if (!S) return empty('ما عندك أحياء تشرف عليها.');
+  const mon = new Date(); mon.setDate(1); mon.setHours(0, 0, 0, 0); const yr = new Date(mon.getFullYear(), 0, 1);
+  const done = S.orders.filter(o => ['delivered', 'closed'].includes(o.status)), inMon = done.filter(o => o.deliveredAt >= +mon);
+  const sum = (a, f) => Math.round(a.reduce((x, o) => x + (f(o) || 0), 0) * 100) / 100;
+  const pend = S.users.filter(x => x.status === 'pending'), act = S.users.filter(x => x.status !== 'pending' && x.status !== 'rejected');
+  const ROLE_N = { provider: 'مقدمو خدمة', courier: 'مناديب', broker: 'منسقون', customer: 'طالبو خدمة' };
+  const det = x => [x.role === 'provider' ? (x.cats || []).map(c => CAT(c).name).join('، ') : '', x.role === 'courier' ? x.vehicle : '', (x.districts || []).join('، ') || x.district].filter(Boolean).map(esc).join(' · ');
+  const dirName = id => S.directory.find(d => d.id === id)?.name;
+  return `<div class="note info" style="margin-bottom:12px">${icon('shield', 'sm')}<span>أنت مشرف حي: <b>${S.districts.map(esc).join('، ')}</b>${S.rate ? ` · حصتك ${S.rate}% من قيمة طلبات الحي` : ''}</span></div>
+    <div class="tiles"><div class="tile hl"><span>طلبات الحي هالشهر</span><b class="num">${inMon.length}</b><small>${money(sum(inMon, o => o.subtotal))}</small></div>
+      <div class="tile"><span>حصتك هالشهر</span><b class="num">${money(sum(inMon, o => o.supFee))}</b><small>هالسنة ${money(sum(done.filter(o => o.deliveredAt >= +yr), o => o.supFee))}</small></div></div>
+    ${card(`بانتظار الاعتماد${pend.length ? ` (${pend.length})` : ''}`, pend.length ? `<div class="stack" style="gap:10px">${pend.map(x => `<div class="sup-u"><b>${esc(x.name)}</b> <span class="tag">${ROLE[x.role]}</span><br><small class="muted"><span dir="ltr">${esc(x.phone)}</span>${det(x) ? ' · ' + det(x) : ''}</small>
+      ${x.dirId ? `<br><span class="tag warn">يطالب بمحل من الدليل: ${esc(dirName(x.dirId) || '')}</span>` : ''}
+      <div class="row2" style="margin-top:8px"><button class="btn good block" data-act="supStatus" data-id="${x.id}" data-k="active">اعتماد</button><button class="btn danger block" data-act="supStatus" data-id="${x.id}" data-k="rejected">رفض</button></div></div>`).join('')}</div>` : '<p class="muted sm" style="margin:0">ما فيه طلبات انضمام جديدة.</p>')}
+    ${card('مستخدمو الحي', `${Object.keys(ROLE_N).map(r => { const L = act.filter(x => x.role === r); return L.length ? `<details class="sup-grp"><summary>${ROLE_N[r]} <span class="muted">(${L.length})</span></summary><div class="lines">${L.map(x => `<div class="line"><span>${esc(x.name)} ${x.status === 'blocked' ? '<span class="tag bad">موقوف</span>' : ''}<br><small class="muted" dir="ltr">${esc(x.phone)}</small></span>${r === 'customer' ? '' : x.status === 'active' ? `<button class="btn ghost sm" data-act="supStatus" data-id="${x.id}" data-k="blocked">إيقاف</button>` : `<button class="btn good sm" data-act="supStatus" data-id="${x.id}" data-k="active">تفعيل</button>`}</div>`).join('')}</div></details>` : '' }).join('') || '<p class="muted sm" style="margin:0">ما فيه مستخدمون بعد.</p>'}`)}
+    ${dirAdmin({ list: S.districts.map(k => ({ k })), name: S.districts.join('، ') }, S.directory)}
+    ${card('آخر طلبات الحي', S.orders.length ? `<div class="lines">${S.orders.slice(-15).reverse().map(o => `<div class="line"><span>#${o.id} · ${esc(o.customerName)}${o.providerName ? ` ← ${esc(o.providerName)}` : ''}<br><small class="muted">${ST[o.status]?.l || o.status} · ${ago(o.createdAt)}</small></span><b class="num">${money(o.total || o.subtotal || 0)}</b></div>`).join('')}</div>` : '<p class="muted sm" style="margin:0">ما فيه طلبات بعد.</p>')}`;
+};
 const dirIn = (d, cat) => (db.directory || []).filter(x => x.district === d && (!cat || x.cat === cat));
 const dirMap = x => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.nat ? (x.nat.includes('+') ? `${x.nat} ${x.district} ${cityOfDist ? cityOfDist(x.district) || '' : ''}`.trim() : x.nat) : x.loc && /[A-Z0-9]{4}\+[A-Z0-9]{2,}/.test(x.loc) ? x.loc : `${x.name} ${x.loc || x.district}`)}`;
 function dirSection(cat, d, home) {
@@ -2621,8 +2644,8 @@ VIEWS.a_cities = u => {
   const dBox = `<section class="card citybox"><h3 class="card-h">أحياء ${esc(sel.name)} <span class="muted xs">${sel.list.length}</span></h3><div class="citylist">${sel.list.length ? sel.list.map(x => { const n = cityUse(x.k); return row('d', x.n, n ? plural(n, 'مستخدم واحد', 'مستخدمان', 'مستخدمين') : 'ما عليه أحد', false) }).join('') : '<p class="muted sm center-t" style="margin:12px 0">ما فيه أحياء بعد. أضف أول حي تحت.</p>'}</div>${add('d', 'حي جديد في ' + sel.name)}</section>`;
   return `<div class="cities">${cBox}${dBox}</div>${dirAdmin(sel)}<p class="muted xs center-t">اضغط المدينة تظهر أحياؤها. نفس اسم الحي مسموح في أكثر من مدينة، بس ما يتكرر داخل المدينة نفسها.</p>`;
 };
-function dirAdmin(sel) {
-  const ds = sel.list.map(x => x.k), L = (db.directory || []).filter(x => ds.includes(x.district)), ed = state.dirEd;
+function dirAdmin(sel, src) {
+  const ds = sel.list.map(x => x.k), L = (src || db.directory || []).filter(x => ds.includes(x.district)), ed = state.dirEd;
   const st = { listed: '<span class="tag">غير مسجّل</span>', claimed: '<span class="tag warn">طلب تسجيل</span>', joined: '<span class="tag good">انضم</span>' };
   const form = x => `<form class="stack dir-ed" data-form="dirSave" data-id="${x.id || ''}">
     <input name="name" value="${esc(x.name || '')}" maxlength="60" placeholder="اسم المحل" required aria-label="اسم المحل">
@@ -2785,6 +2808,7 @@ VIEWS.a_users = u => {
       if (x.status === 'blocked' || x.status === 'rejected') b.push(`<button class="btn good sm" data-act="uStatus" data-id="${x.id}" data-k="active">تفعيل</button>`);
       if (x.role === 'customer') b.push(`<button class="btn ghost sm" data-act="uRole" data-id="${x.id}" data-k="broker">اجعله منسّقاً</button>`);
       if (x.role === 'broker') b.push(`<button class="btn ghost sm" data-act="uRole" data-id="${x.id}" data-k="customer">إلغاء صفة المنسّق</button>`);
+      if (['customer', 'broker'].includes(x.role) && x.status === 'active') b.push(`<button class="btn ghost sm" data-act="sheet" data-type="supAssign" data-id="${x.id}">${icon('shield', 'xs')} ${x.supDistricts?.length ? 'أحياء الإشراف' : 'مشرف حي'}</button>`);
       b.push(EXT.userBtn(x));
       b.push(`<button class="btn ghost sm" data-act="sheet" data-type="editUser" data-id="${x.id}">${icon('edit', 'xs')} تعديل</button>`);
       b.push(`<button class="btn ghost sm" data-act="sheet" data-type="resetPin" data-id="${x.id}">${icon('key', 'xs')} الرمز</button>`);
@@ -2792,7 +2816,7 @@ VIEWS.a_users = u => {
     }
     const st = { active: 'good', pending: 'info', blocked: 'bad', rejected: 'bad' }[x.status];
     return `<div class="card" data-s="${esc(norm(x.name + ' ' + x.phone))}"><div class="ohead-top"><div><b>${esc(x.name)}</b>${(() => { const d = (db.orders || []).filter(o => dueLeft(o) > 0 && (o.customerId === x.id || o.providerId === x.id)), t = d.reduce((s, o) => s + dueLeft(o), 0); return d.length ? ` <span class="tag bad">${x.role === 'customer' ? 'عليه' : 'له'} آجل ${money(t)}</span>` : '' })()}<p class="muted sm"><span class="tag r-${grp(x)}">${ROLE[roleKey(x)] || x.role}</span>${x.role === 'staff' ? ` · ${esc(((db.users || []).find(y => y.id === x.shopId) || {}).name || '')}` : ''}${x.ref ? ` · جا عن طريق ${esc(((db.users || []).find(y => y.id === x.ref) || {}).name || 'محل')}` : ''}${x.role === 'provider' ? ` · ${catNames(x)}` : ''}${locOf(x) ? ` · ${icon('pin', 'xs')} ${locOf(x)}` : ''}${x.vehicle ? ` · ${esc(x.vehicle)}` : ''}</p>
-      <p class="muted xs">${phone(x.phone)} · ${ago(x.createdAt)}${x.locked ? ' · <b style="color:var(--bad)">مقفل بعد محاولات خاطئة</b>' : ''}</p></div><span class="pill t-${st}">${STATUS_U[x.status]}</span></div>${x.dirId ? `<p class="xs" style="margin:2px 0 0"><span class="tag warn">يطالب بمحل من الدليل: ${esc((db.directory || []).find(d => d.id === x.dirId)?.name || '')}</span></p>` : ''}${x.agree && ['provider', 'broker'].includes(x.role) && x.status === 'active' ? `<p class="xs" style="margin:2px 0 0">${agreeTag(x)}</p>` : ''}${acts.join('')}</div>`;
+      <p class="muted xs">${phone(x.phone)} · ${ago(x.createdAt)}${x.locked ? ' · <b style="color:var(--bad)">مقفل بعد محاولات خاطئة</b>' : ''}</p></div><span class="pill t-${st}">${STATUS_U[x.status]}</span></div>${x.supDistricts?.length ? `<p class="xs" style="margin:2px 0 0"><span class="tag accent">${icon('shield', 'xs')} مشرف حي: ${x.supDistricts.map(esc).join('، ')}</span></p>` : ''}${x.dirId ? `<p class="xs" style="margin:2px 0 0"><span class="tag warn">يطالب بمحل من الدليل: ${esc((db.directory || []).find(d => d.id === x.dirId)?.name || '')}</span></p>` : ''}${x.agree && ['provider', 'broker'].includes(x.role) && x.status === 'active' ? `<p class="xs" style="margin:2px 0 0">${agreeTag(x)}</p>` : ''}${acts.join('')}</div>`;
   };
   return seg('a_users', [['pending', 'بانتظار الاعتماد', pend.length], ['all', 'الكل', 0]]) + filt +
     (list.length ? `<div data-filter-root="users" class="stack"><label class="search" for="f-users">${icon('search', 'sm')}<input id="f-users" data-filter="users" value="${esc(state.filters.users || '')}" placeholder="ابحث بالاسم أو الجوال" autocomplete="off" aria-label="بحث"></label><div class="list">${list.map(row).join('')}</div><div class="empty fempty" hidden>ما فيه نتائج.</div></div>`
@@ -3152,6 +3176,7 @@ VIEWS.a_settings = u => {
     <label class="fld" for="st-p"><span>عمولة المنصة بدون منسّق (%)</span><input id="st-p" name="platformRate" type="number" min="0" max="50" step="0.5" value="${s.platformRate}"></label>
     <div class="row2"><label class="fld" for="st-bp"><span>المنصة مع منسّق (%)</span><input id="st-bp" name="brokerPlatformRate" type="number" min="0" max="50" step="0.5" value="${s.brokerPlatformRate}"></label>
     <label class="fld" for="st-b"><span>المنسّق (%)</span><input id="st-b" name="brokerRate" type="number" min="0" max="50" step="0.5" value="${s.brokerRate}"></label></div>
+    <label class="fld" for="st-sup"><span>حصة مشرف الحي (% من قيمة الطلب، تُقتطع من عمولة المنصة)</span><input id="st-sup" name="supRate" type="number" min="0" max="50" step="0.5" value="${s.supRate || 0}"></label>
     <label class="fld" for="st-due"><span>آخر يوم لسداد عمولة الشهر (من الشهر التالي)</span><input id="st-due" name="dueDay" type="number" min="1" max="28" step="1" value="${s.dueDay || 10}"></label>
     <p class="muted xs">المدن والأحياء صارت في تبويب «المدن».</p>
     <p class="muted xs">تغيير النسب أو التجربة أو موعد السداد يسري على الطلبات الجديدة فقط، ويُصدر نسخة جديدة من الاتفاقية يوافق عليها مقدمو الخدمة والمنسقون. الاتفاقية الحالية: النسخة رقم <b>${s.agreeVer || 1}</b>.</p>
@@ -3268,6 +3293,11 @@ function sheetHtml() {
     <button class="btn danger block" data-act="doWithdraw">تأكيد الانسحاب</button><button class="btn ghost block" data-act="close">تراجع</button>` }
   if (s.type === 'agreeLog') h = agreeLogSheet();
   if (s.type === 'year') h = yearSheet(s);
+  if (s.type === 'supAssign') { const x = (db.users || []).find(y => y.id === s.id), cur = x?.supDistricts || [];
+    const owner = d => (db.users || []).find(y => y.id !== s.id && (y.supDistricts || []).includes(d));
+    h = x ? `<h2>${icon('shield', 'sm')} مشرف حي: ${esc(x.name)}</h2><p class="muted sm">يعتمد المسجلين في أحيائه ويوقفهم، ويدير دليل محلاتها، ويتابع طلباتها. المال والنسب والإعدادات تبقى عندك.${db.settings.supRate ? ` حصته ${db.settings.supRate}% من قيمة طلبات أحيائه، من عمولة المنصة.` : ''}</p>
+      <form data-form="supAssign" data-id="${x.id}" class="stack"><div class="chips">${(db.settings.districts || []).map(d => { const o = owner(d); return `<label class="chip ${o ? 'dis' : ''}"><input type="checkbox" name="d" value="${esc(d)}" ${cur.includes(d) ? 'checked' : ''} ${o ? 'disabled' : ''}> ${esc(distLabel ? distLabel(d) : d)}${o ? ` <small>(${esc(o.name)})</small>` : ''}</label>` }).join('')}</div>
+      <button class="btn primary block">حفظ</button></form>${cur.length ? `<button class="btn danger block" data-act="supRemove" data-id="${x.id}">إلغاء الإشراف</button>` : ''}<button class="btn ghost block" data-act="close">إغلاق</button>` : '' }
   if (s.type === 'drop') { const o = O(s.id), it = o?.items[s.idx]; h = it ? `<h2>«${esc(it.name)}» غير متوفر؟</h2>
     <p class="sm">ينحذف من الطلب، والمبلغ ينقص <b class="num">${money(it.price * it.qty)}</b> ويصير <b class="num">${money(Math.round((o.total - it.price * it.qty) * 100) / 100)}</b>، ويوصل العميل إشعار في سجل الطلب.</p>
     <form data-form="dropItem" data-id="${o.id}" data-k="${s.idx}" data-item="${esc(it.id)}" class="stack">
@@ -3275,7 +3305,7 @@ function sheetHtml() {
       <label class="toggle-row" for="dr-m"><span><b>اجعله «غير متوفر» في قائمتي</b><small class="muted">عشان ما يطلبه غيره لين ترجّعه</small></span><input type="checkbox" id="dr-m" name="markOut" checked></label>
       <button class="btn danger block">احذفه من الطلب</button></form><button class="btn ghost block" data-act="close">تراجع</button>` : '' }
   if (s.type === 'dirImport') h = `<h2>استيراد محلات للدليل</h2><p class="muted sm">الصق القائمة، كل محل في سطر: <b>الاسم | النوع | الموقع | الهاتف | العنوان المختصر</b> (الأخير اختياري). سطر العناوين والأرقام الوهمية تنتجاهل، والمحل المكرر ما يتكرر.</p>
-    <form data-form="dirImport" class="stack"><label class="fld" for="di-d"><span>الحي</span><select id="di-d" name="district">${(db.settings.districts || []).map(x => `<option>${esc(x)}</option>`).join('')}</select></label>
+    <form data-form="dirImport" class="stack"><label class="fld" for="di-d"><span>الحي</span><select id="di-d" name="district">${(me().role !== 'admin' && db.sup ? db.sup.districts : db.settings.districts || []).map(x => `<option>${esc(x)}</option>`).join('')}</select></label>
     <label class="fld" for="di-t"><span>القائمة</span><textarea id="di-t" name="text" rows="9" dir="auto" required placeholder="تموينات روابي اليرموك | تموينات | QM6H+8F8، السعادة، الرياض | 054 441 4466"></textarea></label>
     <button class="btn primary block">استيراد</button></form><button class="btn ghost block" data-act="close">إغلاق</button>`;
   if (s.type === 'later') h = laterSheet();
@@ -3416,6 +3446,8 @@ const ACT = {
     if (d.type === 'shopLoc') { state.locForm = { lat: me().loc?.lat || null, lng: me().loc?.lng || null }; state.autoLocate = !hasLoc(state.locForm) }
     if (d.type === 'catalog') state.filters.cat = ''; state.sheet = { type: d.type, id: d.id ? (['item', 'resetPin', 'addr', 'editUser', 'staffPin'].includes(d.type) ? d.id : +d.id) : undefined }; render() },
   close() { state.sheet = null; render() },
+  supRemove(d) { if (confirm('إلغاء صفة مشرف الحي؟')) run('setSup', { userId: d.id, districts: [] }, 'أُلغي الإشراف', () => { state.sheet = null }) },
+  supStatus(d) { if (d.k === 'rejected' && !confirm('رفض طلب الانضمام؟')) return; run('setUserStatus', { userId: d.id, status: d.k }, { active: 'تم الاعتماد ✓', blocked: 'تم إيقاف الحساب', rejected: 'تم رفض الطلب' }[d.k]) },
   yearOpen() { state.sheet = { type: 'year', y: new Date().getFullYear() }; render() },
   yearPick(d) { state.sheet = { type: 'year', y: Number(d.k) }; render() },
   async yearShare(d) { const Y = Number(d.k), D = yearData(Y); toast('يجهّز التقرير…'); shareImage(await yearBlob(Y), `annual-report-${Y}.png`, `التقرير السنوي ${Y} · ${D.name}\n${D.L.amt}: ${m2(D.T.amt)} · ${D.T.n} طلب${D.L.fee ? `\n${D.L.fee}: ${m2(D.T.fee)}` : ''}\n— وش تبي`, '', `التقرير السنوي ${Y}`) },
@@ -3793,11 +3825,13 @@ const FORMS = {
     const fd = new FormData(f);
     run('dropItem', { id: Number(f.dataset.id), idx: Number(f.dataset.k), itemId: f.dataset.item, note: String(fd.get('note') || '').trim(), markOut: fd.get('markOut') === 'on' }, 'انحذف الصنف وتعدّل المبلغ', () => { state.sheet = null });
   },
+  supAssign(f) { const ds = [...f.querySelectorAll('input[name=d]:checked')].map(x => x.value); run('setSup', { userId: f.dataset.id, districts: ds }, ds.length ? 'تم تكليفه مشرفاً للحي' : 'أُلغي الإشراف', () => { state.sheet = null }) },
   settings(f) {
     const fd = new FormData(f);
     const v = { trial: fd.get('trial') === 'on', trialEnds: fd.get('trialEnds'), platformRate: fd.get('platformRate'), brokerPlatformRate: fd.get('brokerPlatformRate'), brokerRate: fd.get('brokerRate'), dueDay: fd.get('dueDay') }, s = db.settings;
     const changed = ['trialEnds', 'platformRate', 'brokerPlatformRate', 'brokerRate', 'dueDay'].some(k => String(s[k] ?? '') !== String(v[k] ?? '')) || !!s.trial !== v.trial;
     if (changed && !confirm(`هذا التعديل يُصدر نسخة جديدة من الاتفاقية (رقم ${(s.agreeVer || 1) + 1}).\n${v.trial ? 'وما دامت الفترة التجريبية شغّالة تبقى للاطلاع فقط.' : 'كل مقدمي الخدمة والمنسقين لازم يوافقون عليها عند دخولهم، ومن يرفض يُعتبر منسحباً.'}\nمتابعة؟`)) return;
+    v.supRate = fd.get('supRate');
     run('saveSettings', v, changed ? `حُفظت الإعدادات وصدرت الاتفاقية رقم ${(s.agreeVer || 1) + 1}` : 'حُفظت الإعدادات');
   },
   recvPay(f) {
