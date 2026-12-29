@@ -569,7 +569,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.55';
+const APP_VERSION = '3.56';
 const NEED_SERVER = '3.20'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -3444,7 +3444,7 @@ const ACT = {
     if (d.type === 'final') { state.sheet = { type: 'final', id: +d.id, k: d.k || '' }; render(); return }
     if (d.type === 'addr') { const a = d.id ? myAddrs().find(x => x.id === d.id) : null; state.addrForm = a ? { label: a.label, district: a.district, details: a.details || '', nat: a.nat || '', lat: a.lat, lng: a.lng } : { label: myAddrs().length ? 'العمل' : 'البيت', district: defAddr()?.district || db.settings.districts[0], details: '', nat: '', lat: null, lng: null }; state.locForm = state.addrForm; state.autoLocate = !hasLoc(state.addrForm) }
     if (d.type === 'shopLoc') { state.locForm = { lat: me().loc?.lat || null, lng: me().loc?.lng || null }; state.autoLocate = !hasLoc(state.locForm) }
-    if (d.type === 'catalog') state.filters.cat = ''; state.sheet = { type: d.type, id: d.id ? (['item', 'resetPin', 'addr', 'editUser', 'staffPin'].includes(d.type) ? d.id : +d.id) : undefined }; render() },
+    if (d.type === 'catalog') state.filters.cat = ''; state.sheet = { type: d.type, id: d.id ? (['item', 'resetPin', 'addr', 'editUser', 'staffPin', 'supAssign'].includes(d.type) ? d.id : +d.id) : undefined }; render() },
   close() { state.sheet = null; render() },
   supRemove(d) { if (confirm('إلغاء صفة مشرف الحي؟')) run('setSup', { userId: d.id, districts: [] }, 'أُلغي الإشراف', () => { state.sheet = null }) },
   supStatus(d) { if (d.k === 'rejected' && !confirm('رفض طلب الانضمام؟')) return; run('setUserStatus', { userId: d.id, status: d.k }, { active: 'تم الاعتماد ✓', blocked: 'تم إيقاف الحساب', rejected: 'تم رفض الطلب' }[d.k]) },
