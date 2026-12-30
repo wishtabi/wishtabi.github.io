@@ -577,7 +577,7 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.58';
+const APP_VERSION = '3.59';
 const NEED_SERVER = '3.22'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
@@ -1248,18 +1248,20 @@ const plural = (n, one, two, many) => n === 1 ? one : n === 2 ? two : `${n} ${ma
 /* ============================================================
    الاتصال بالخادم
    ============================================================ */
-async function call(action, payload = {}) {
-  let res;
+async function call(action, payload = {}, bg) {
+  let res; const sentTok = token;
   try { res = await fetch(apiUrl, { method: 'POST', body: JSON.stringify(Object.assign({ action, token, x: EXT.on ? 0 : 1 }, payload)) }) }
   catch (e) { throw new Error('تعذّر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة ثانية') }
   let j;
   try { j = await res.json() } catch (e) { throw new Error('رد غير متوقع من الخادم. تأكد من رابط Apps Script') }
   if (!j.ok) {
-    if (j.code === 'AUTH') logoutLocal();
+    /* التحديث التلقائي في الخلفية ما يطلّعك من الحساب، ولا رد قديم على جلسة تغيّرت */
+    if (j.code === 'AUTH' && sentTok === token) { if (bg) throw new Error('bg-auth'); logoutLocal(); }
     if (j.code === 'AGREE' && action !== 'sync') setTimeout(() => call('sync').then(render).catch(() => { }), 0);
     const generic = !j.error || /^صار خطأ في الخادم/.test(j.error);
     throw new Error((j.error || 'صار خطأ، حاول مرة ثانية') + (generic && j.detail ? ` (التفاصيل: ${j.detail})` : ''));
   }
+  if (sentTok !== token) return Object.assign({}, j, { data: null, stale: true }); /* رد متأخر لحساب ثاني: نتجاهله */
   if (j.token) { token = j.token; lsSet(LS_TOKEN, token) }
   if (j.data) db = j.data;
   if (db && db.ext && !EXT.on) { EXT.on = true; try { new Function(db.ext)() } catch (e) { console.error(e) } }
@@ -1337,7 +1339,7 @@ function installCard(text) {
 const isTyping = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) };
 async function quietSync() {
   if (state.boot !== 'ready' || state.busy || state.sheet || isTyping() || document.visibilityState !== 'visible') return;
-  try { await call('sync'); render(); checkAlerts() } catch (e) { if (!token) render() }
+  try { const t0 = token, j = await call('sync', {}, true); if (t0 !== token) return; render(); checkAlerts() } catch (e) { if (!token) render() }
 }
 setInterval(quietSync, 20000);
 /* المحادثة مباشرة: وأنت فاتح الطلب، نتحقق من الرسائل الجديدة كل 5 ثوانٍ بدون ما يضيع اللي تكتبه */
@@ -1348,8 +1350,8 @@ async function chatTick() {
   const o = O(top.id); if (!o || !o.providerId || ['closed', 'cancelled', 'rejected'].includes(o.status)) return;
   chatBusy = true;
   try {
-    const j = await call('chatPoll', { id: o.id, n: o.messages.length });
-    if (j.messages && state.stack.at(-1)?.id === top.id) {
+    const t0 = token, j = await call('chatPoll', { id: o.id, n: o.messages.length }, true);
+    if (t0 === token && j.messages && state.stack.at(-1)?.id === top.id) {
       const inp0 = document.getElementById('chat-text'), val = inp0 ? inp0.value : null, focused = document.activeElement === inp0, pos = inp0 ? inp0.selectionStart : 0;
       const fresh = j.messages.length > o.messages.length && !j.messages.at(-1).mine;
       o.messages = j.messages; if (j.status) o.status = j.status;
