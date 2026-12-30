@@ -485,6 +485,13 @@ details.more[open] summary{margin-bottom:12px}
 .iconbtn.light{background:var(--bg);color:var(--ink)}
 .stars span{color:var(--line)} .stars span.on{color:var(--accent)}
 .stars.ro{justify-content:flex-start}
+.veh-types{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.veh-types button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font:inherit;font-size:12px;font-weight:700;color:inherit;cursor:pointer}
+.veh-types button span{font-size:20px} .veh-types button.on{border-color:var(--accent);background:#FFF4E8}
+.ret-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ret-line small{display:block} .stepper{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.stepper button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:18px;cursor:pointer}
+.ret-sum{margin:10px 2px;font-size:15px} .ret-card #ret-note{width:100%}
 .sup-u{border:1px solid var(--line);border-radius:14px;padding:10px 12px} .sup-grp summary{cursor:pointer;font-weight:700;padding:8px 0} .chip.dis{opacity:.5}
 .led-t tr.muted td{color:#B6BCC8} .led-t tr.tot td{background:#EEF0F6} .year-btn{margin-bottom:12px} .yr-t{font-size:13px} .yr-t th,.yr-t td{padding:7px 6px;white-space:nowrap}
 .line-end{display:flex;align-items:center;gap:8px;flex-shrink:0}
@@ -504,9 +511,10 @@ details.more[open] summary{margin-bottom:12px}
 .agree-sign{margin-top:12px} .agree-foot{margin:10px 2px}
 .share-prev{max-height:52vh;overflow:auto;border-radius:14px;border:1px solid var(--line);background:#F5F6FA;margin:4px 0 6px}
 .share-prev img{display:block;width:100%;height:auto}
-.ocard-qw{position:relative} .ocard-qw>.ocard{padding-bottom:62px}
-.qrate{position:absolute;inset-inline:14px;bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.ocard-qw{position:relative} .ocard-qw>.ocard{padding-bottom:88px}
+.qrate{position:absolute;inset-inline:14px;bottom:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding-top:8px;border-top:1px dashed var(--line)}
 .qr-l{font-size:13px;font-weight:700;color:var(--accent)}
+.qr-ret{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px} .qr-ret .link{font-size:12px;font-weight:700;color:var(--bad,#C62828);white-space:nowrap}
 .qr-s{display:flex;direction:rtl;gap:2px}
 .qr-st{background:none;border:0;padding:4px;color:#C9CED8;cursor:pointer;border-radius:8px;display:grid;place-items:center}
 .qr-st .ic{width:28px;height:28px;fill:none;transition:color .1s,fill .1s}
@@ -569,8 +577,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.56';
-const NEED_SERVER = '3.20'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.58';
+const NEED_SERVER = '3.22'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1732,6 +1740,16 @@ function regDirPick(r) {
     <div class="dirpick-l">${L.map(x => `<button type="button" class="${r.dirId === x.id ? 'on' : ''}" data-act="regDir" data-id="${x.id}"><b>${esc(x.name)}</b><small>${esc(x.loc || '')}</small></button>`).join('')}</div>
     <p class="muted xs">${r.dirId ? tx('✓ اخترت محلك من الدليل. صحّح الاسم فوق لو يحتاج، والإدارة تتأكد منه وتعتمده.', '✓ Selected. Fix the name above if needed; the admin will verify it.') : tx('اضغط على محلك لو تلقاه، أو كمّل تسجيلك عادي لو ما هو موجود.', 'Tap your shop if you find it, or just continue.')}</p></div>`;
 }
+/* وسيلة نقل المندوب */
+const VEH = { car: { n: 'سيارة', i: '🚗' }, moto: { n: 'دراجة نارية', i: '🏍️' }, bike: { n: 'دراجة هوائية', i: '🚲' }, other: { n: 'أخرى', i: '🛵' } };
+function vehFields(v, act) {
+  v = v || {}; const t = v.type || '';
+  return `<div class="fld"><span>${tx('وسيلة النقل', 'Vehicle type')}</span><div class="veh-types" role="radiogroup">${Object.keys(VEH).map(k => `<button type="button" role="radio" aria-checked="${t === k}" class="${t === k ? 'on' : ''}" data-act="${act || 'vehType'}" data-k="${k}"><span>${VEH[k].i}</span>${VEH[k].n}</button>`).join('')}</div><input type="hidden" name="vType" value="${esc(t)}"></div>
+    <div class="row2"><label class="fld"><span>${t === 'other' ? 'نوعها' : 'الموديل'}</span><input name="vModel" ${act ? 'data-bind="reg.vModel"' : ''} value="${esc(v.model || '')}" maxlength="40" placeholder="${t === 'bike' ? 'مثال: جبلية' : t === 'moto' ? 'مثال: هوندا 150' : 'مثال: كامري 2020'}"></label>
+    <label class="fld"><span>اللون</span><input name="vColor" ${act ? 'data-bind="reg.vColor"' : ''} value="${esc(v.color || '')}" maxlength="20" placeholder="مثال: أبيض"></label></div>
+    ${t === 'bike' ? '' : `<label class="fld"><span>رقم اللوحة${['car', 'moto'].includes(t) ? '' : ' (اختياري)'}</span><input name="vPlate" ${act ? 'data-bind="reg.vPlate"' : ''} value="${esc(v.plate || '')}" maxlength="20" dir="auto" placeholder="مثال: ا ب ج 1234"></label>`}`;
+}
+const vehOf = f => { const fd = new FormData(f); return { type: fd.get('vType') || '', model: String(fd.get('vModel') || '').trim(), color: String(fd.get('vColor') || '').trim(), plate: String(fd.get('vPlate') || '').trim() } };
 function catPicker(key, sel) {
   const k = sel && sel.length ? kindOf(sel[0]) : null;
   const grp = (kind, title) => `<div class="field-label">${title}</div><div class="checks">${CATS.filter(c => kindOf(c.id) === kind).map(c => `<label for="${key}-c-${c.id}" class="${k && k !== kind ? 'dim' : ''}"><input type="checkbox" id="${key}-c-${c.id}" name="${key}Cats" value="${c.id}" ${sel.includes(c.id) ? 'checked' : ''}>${EN() ? CAT_EN[c.id] || c.name : c.name}</label>`).join('')}</div>`;
@@ -1778,7 +1796,7 @@ function authView() {
         ${f('r-hours', 'hours', tx('أوقات العمل', 'Working hours'), `placeholder="${tx('مثال: 7 ص – 11 م', 'e.g. 7 AM – 11 PM')}"`)}
         ${cityDistFields(r, 'reg', 'rp', state.config, [tx('مدينة المحل', 'Shop city'), tx('حي المحل', 'Shop district')])}
         ${regDirPick(r)}` : ''}
-      ${r.role === 'courier' ? f('r-vehicle', 'vehicle', tx('السيارة', 'Vehicle'), `placeholder="${tx('مثال: هايلكس 2019', 'e.g. Hilux 2019')}"`) : ''}
+      ${r.role === 'courier' ? `<div class="veh-reg">${vehFields({ type: r.vType, model: r.vModel, color: r.vColor, plate: r.vPlate }, 'regVType')}</div>` : ''}
       ${r.role !== 'customer' || en || r.lang !== 'ar' ? `<label class="fld" for="r-lang"><span>${langLbl}</span>${langSelect('r-lang', r.lang, 'data-bind="reg.lang"')}</label>` : ''}
       ${r.role !== 'customer' ? `<div class="note info">${icon('shield', 'sm')} ${tx('حسابك يتفعّل بعد اعتماد إدارة المنصة.', 'Your account is activated after the platform admin approves it.')}</div>` : ''}
       <button class="btn primary block">${tx('إنشاء الحساب', 'Create account')}</button></form></section>
@@ -1974,7 +1992,8 @@ function orderCard(o) {
   }
   if (o.editedAt && ['new', 'accepted'].includes(o.status)) tags.push(`<span class="tag ${u.role === 'customer' ? '' : 'accent'}">${u.role === 'customer' ? 'عدّلته' : 'عدّله العميل'}</span>`);
   if (availTask(o)) tags.push('<span class="tag accent">بانتظار مندوب</span>');
-  const qrate = o.status === 'delivered' && u.role === 'customer' && String(o.customerId) === String(u.id);
+  const qrate = o.status === 'delivered' && u.role === 'customer' && String(o.customerId) === String(u.id) && o.ret?.status !== 'pending';
+  if (o.ret?.status === 'pending' && u.role !== 'courier') tags.push('<span class="tag warn">طلب إرجاع</span>');
   if (o.brokerId && u.role !== 'customer') tags.push('<span class="tag">عبر منسّق</span>');
   const pt = payTag(o), amt = o.total || o.subtotal;
   const card = `<button class="ocard t-${ST[o.status].t}${isDue(o) ? ' due' : ''}" data-act="open" data-v="order" data-id="${o.id}">
@@ -1983,7 +2002,7 @@ function orderCard(o) {
     <span class="orow"><span class="num">${dtText(o.createdAt)}</span><span class="amt">${pt}${amt ? `<b class="num">${money(amt)}</b>` : ''}</span></span>
     ${tags.length ? `<span class="tags">${tags.join('')}</span>` : ''}</button>`;
   /* النجوم خارج زر البطاقة (زر داخل زر ما يشتغل)، وتظهر كأنها جزء منها. من اليمين: 1 ← 5 */
-  return qrate ? `<div class="ocard-qw">${card}<div class="qrate"><span class="qr-l">قيّم الخدمة:</span>${qrStars(o.id)}</div></div>` : card;
+  return qrate ? `<div class="ocard-qw">${card}<div class="qrate"><span class="qr-l">قيّم الخدمة:</span>${qrStars(o.id)}<span class="qr-ret"><span class="muted">التقييم يعني إنك استلمت الطلب بدون ملاحظات</span>${o.subtotal > 0 ? `<button type="button" class="link" data-act="retOpen" data-id="${o.id}">عندك ملاحظة؟ إرجاع</button>` : ''}</span></div></div>` : card;
 }
 const qrStars = id => `<span class="qr-s" role="radiogroup" aria-label="قيّم من 1 إلى 5">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="qr-st" data-act="quickRate" data-id="${id}" data-k="${n}" aria-label="${n} من 5">${icon('star')}</button>`).join('')}</span>`;
 const favBtn = (p, big) => me().role !== 'customer' ? '' : big
@@ -2281,7 +2300,7 @@ function partiesCard(o) {
   if (o.providerName) rows.push(party('مقدم الخدمة', o.providerName, [phone(o.providerPhone), o.providerPhone ? '' : ratingText(P(o.providerId))]));
   else if (u.role === 'customer' || u.role === 'admin' || u.role === 'broker') rows.push(party('يوصل إلى', o.targetCount ? o.targetNames.join('، ') : `كل مقدمي ${cat.name}`, [o.targetCount ? '' : `في حي ${esc(o.address.district)}`]));
   if (o.brokerName) rows.push(party('المنسّق', o.brokerName, [phone(o.brokerPhone)]));
-  if (o.courierName) rows.push(party('المندوب', o.courierName, [phone(o.courierPhone)]));
+  if (o.courierName) rows.push(party('المندوب', o.courierName, [phone(o.courierPhone), o.courierVehicle ? esc(o.courierVehicle) : '']));
   else if (o.courierRequested && o.status === 'in_progress') rows.push(party('المندوب', 'بانتظار مندوب', ['يظهر هنا أول ما يقبل المهمة']));
   return card('أطراف الطلب', `<div class="parties">${rows.join('')}</div>`);
 }
@@ -2293,6 +2312,7 @@ function loadPhoto(id) {
 function contentCard(o) {
   const u = me(), canDrop = u.role === 'provider' && o.providerId === u.id && ['new', 'accepted', 'in_progress'].includes(o.status) && o.items.length > 1;
   if (o.type === 'menu') return card('الأصناف', `<div class="lines">${o.items.map((i, x) => `<div class="line"><span>${itemLabel(i, o, x)} <span class="muted">× ${fmtQty(i.qty, i, itemCat(i, { cat: o.cat }))}</span></span><span class="line-end"><span class="num">${money(i.price * i.qty)}</span>${canDrop ? `<button class="drop-btn" data-act="dropAsk" data-id="${o.id}" data-k="${x}" aria-label="${esc(i.name)} غير متوفر">✕ غير متوفر</button>` : ''}</span></div>`).join('')}
+    ${(o.returns || []).map(d => `<div class="line dropped"><span><s>${esc(d.name)}</s> <span class="muted">× ${d.qty}</span> <span class="tag warn">مُرجَع</span></span><span class="num"><s>${money(d.price * d.qty)}</s></span></div>`).join('')}
     ${(o.dropped || []).map(d => `<div class="line dropped"><span><s>${esc(d.name)}</s> <span class="muted">× ${d.qty}</span> <span class="tag bad">غير متوفر</span></span><span class="num"><s>${money(d.price * d.qty)}</s></span></div>`).join('')}</div>
     ${(o.dropped || []).length && u.id === o.customerId ? `<p class="muted xs" style="margin:6px 2px 0">حذف المحل الأصناف غير المتوفرة، والمبلغ تعدّل تلقائياً.</p>` : ''}
     ${o.text ? `<div class="note">${icon('chat', 'sm')}<span>${showTr(o.text, o.textTr)}</span></div>` : ''}<div class="meta-row">${icon('truck', 'xs')} ${fulfilLabel(o)} · ${icon('clock', 'xs')} ${esc(o.when)}</div>`);
@@ -2393,8 +2413,42 @@ function payNote(o, visitOpen) {
   }
   return `<div class="note">${icon('wallet', 'sm')} ${visitOpen ? 'السعر النهائي يتفق عليه الفني معك في الموقع، والدفع بعد التنفيذ.' : ['delivered', 'closed'].includes(o.status) ? 'تم الدفع عند الاستلام.' : `الدفع عند الاستلام${o.needsCourier ? '، ويحصّله المندوب' : ''}.`}</div>`;
 }
+const RETURN_DAYS = 3;
+const canReturn = o => me().role === 'customer' && o.customerId === me().id && o.status === 'delivered' && o.providerId && Date.now() - (o.deliveredAt || 0) < RETURN_DAYS * 864e5 && !(o.ret && o.ret.status === 'pending') && o.subtotal > 0;
+const canShopReturn = o => me().role === 'provider' && o.providerId === me().id && o.status === 'delivered' && !(o.ret && o.ret.status === 'pending') && o.subtotal > 0;
+function returnCard(o) {
+  const R = o.ret, u = me(); if (!R || R.status === 'cancelled') return '';
+  const what = R.lines?.length ? R.lines.map(l => `${esc(l.name)} × ${l.qty}`).join('، ') : `مبلغ ${money(R.amount)}`;
+  if (R.status === 'pending') {
+    if (u.role === 'provider' && o.providerId === u.id) return `<section class="card ret-card"><h3 class="card-h">${icon('refresh', 'sm')} طلب إرجاع ${R.full ? 'كامل' : 'جزئي'}</h3>
+      <p class="sm" style="margin:0 0 4px"><b>${what}</b></p><p class="sm" style="margin:0 0 4px">القيمة: <b class="num">${money(R.amount)}</b> · السبب: ${esc(R.reason)}</p>
+      <p class="muted xs" style="margin:0 0 8px">${o.pay === 'later' ? 'لو قبلت، ينقص المبلغ من حساب العميل الآجل.' : 'لو قبلت، ترد للعميل المبلغ نقداً.'}</p>
+      <input id="ret-note" maxlength="200" placeholder="ملاحظة للعميل (لازمة عند الرفض)" aria-label="ملاحظة للعميل">
+      <div class="row2" style="margin-top:8px"><button class="btn good block" data-act="retDecide" data-id="${o.id}" data-k="1">قبول الإرجاع</button><button class="btn danger block" data-act="retDecide" data-id="${o.id}" data-k="0">رفض</button></div></section>`;
+    return `<div class="note warn">${icon('refresh', 'sm')}<span><b>طلب الإرجاع بانتظار رد المحل:</b> ${what} (${money(R.amount)}).${u.id === o.customerId ? ` <button class="link" data-act="retCancel" data-id="${o.id}">إلغاء الطلب</button>` : ''}</span></div>`;
+  }
+  if (R.status === 'approved') return `<div class="note good">${icon('check', 'sm')}<span><b>${R.byShop ? 'مرتجع وقت التسليم' : 'تم قبول الإرجاع'}</b> بقيمة ${money(R.applied)}.${R.refund ? ` يُرد للعميل ${money(R.refund)} نقداً.` : o.pay === 'later' ? ' نقص من الحساب الآجل.' : ''}${R.note ? `<br><small>${esc(R.note)}</small>` : ''}</span></div>`;
+  if (R.status === 'rejected') return `<div class="note bad">${icon('shield', 'sm')}<span><b>رفض المحل طلب الإرجاع:</b> ${esc(R.note || '')}</span></div>`;
+  return '';
+}
+function returnSheet(s) {
+  const o = O(s.id); if (!o) return '';
+  const q = state.retQ || {}, menu = o.type === 'menu';
+  const amt = menu ? o.items.reduce((a, it, i) => a + (q[i] || 0) * it.price, 0) : Number(state.retAmt || 0);
+  return `<h2>${icon('refresh', 'sm')} ${s.shop ? 'مرتجع وقت التسليم' : 'إرجاع'} من طلب #${o.id}</h2><p class="muted sm">${s.shop ? `يُطبَّق مباشرة: ينقص من مبلغ الطلب، و${o.pay === 'later' ? 'من حساب العميل الآجل' : 'ترد للعميل قيمته نقداً'}. العميل يشوفه في طلبه.` : `قبل ما تقيّم الطلب. المحل يراجع طلبك ويرد عليك، و${o.pay === 'later' ? 'المبلغ المقبول ينقص من حسابك الآجل' : 'المبلغ المقبول يردّه لك المحل'}.`} رسوم التوصيل ما تُسترجع.</p>
+    ${menu ? `<div class="ret-lines">${o.items.map((it, i) => `<div class="ret-line"><span><b>${esc(it.name)}</b><small class="muted">${money(it.price)} · طلبت ${it.qty}</small></span>
+      <span class="stepper"><button type="button" data-act="retQ" data-k="${i}" data-v="-1" aria-label="أقل">−</button><b class="num">${q[i] || 0}</b><button type="button" data-act="retQ" data-k="${i}" data-v="1" aria-label="أكثر">+</button></span></div>`).join('')}</div>
+      <button class="link" data-act="retAll" style="margin:6px 0">إرجاع الطلب كاملاً</button>`
+    : `<label class="fld" for="ret-amt"><span>المبلغ المطلوب استرجاعه (الحد ${money(o.subtotal)})</span><input id="ret-amt" type="number" min="0" max="${o.subtotal}" step="0.5" data-bind="state.retAmt" value="${esc(state.retAmt || '')}" inputmode="decimal"></label>`}
+    <label class="fld" for="ret-reason"><span>سبب الإرجاع${s.shop ? ' (اختياري)' : ''}</span><input id="ret-reason" maxlength="200" data-bind="state.retReason" value="${esc(state.retReason || '')}" placeholder="مثال: الحليب منتهي الصلاحية"></label>
+    <div class="ret-sum">قيمة الإرجاع: <b class="num">${money(Math.min(amt, o.subtotal))}</b></div>
+    <button class="btn primary block" data-act="retSend" data-id="${o.id}">${s.shop ? 'سجّل المرتجع' : 'أرسل طلب الإرجاع للمحل'}</button><button class="btn ghost block" data-act="close">إغلاق</button>`;
+}
 function actionsCard(o) {
   const u = me(), b = [];
+  const rc = returnCard(o); if (rc) b.push(rc);
+  if (canReturn(o)) b.push(`<button class="btn ghost block" data-act="retOpen" data-id="${o.id}">${icon('refresh', 'sm')} إرجاع كامل أو جزئي</button>`);
+  if (canShopReturn(o)) b.push(`<button class="btn ghost block" data-act="retOpen" data-id="${o.id}" data-k="shop">${icon('refresh', 'sm')} تسجيل مرتجع وقت التسليم</button>`);
   const btn = (act, label, cls = 'primary', extra = '') => `<button class="btn ${cls} block" data-act="${act}" data-id="${o.id}" ${extra}>${label}</button>`;
   if (u.role === 'customer' && o.customerId === u.id) {
     if (o.status === 'new' && o.type === 'text' && o.targetCount && !o.providerId) b.push(btn('openToAll', `${icon('send', 'sm')} عمّم الطلب على كل مقدمي ${CAT(o.cat).name} في الحي`, 'ghost'));
@@ -2410,12 +2464,12 @@ function actionsCard(o) {
       else if (o.needsCourier) {
         if (!o.courierRequested) b.push(btn('requestCourier', `${icon('truck', 'sm')} الطلب جاهز، اطلب مندوب`, 'dark'));
         else if (!o.courierId) b.push(`<div class="note info">${icon('truck', 'sm')} طلبنا مندوب، وننتظر أحد يقبل المهمة.</div>`);
-        else b.push(`<div class="note info">${icon('truck', 'sm')} ${esc(o.courierName)} في الطريق لاستلام الطلب.</div>`);
+        else b.push(`<div class="note info">${icon('truck', 'sm')} ${esc(o.courierName)} في الطريق لاستلام الطلب.${o.courierVehicle ? `<br><small>${esc(o.courierVehicle)}</small>` : ''}</div>`);
       } else if (o.fulfil === 'visit') b.push(btn('sheet', 'تم تنفيذ الخدمة · سجّل السعر النهائي', 'good', 'data-type="final"'));
       else if (o.direct) b.push(btn('sheet', `تم التسليم · سجّل المبلغ${o.pay === 'later' ? ' (آجل)' : ''}`, 'good', 'data-type="final"'));
       else b.push(btn('complete', o.pay === 'later' ? `تم التسليم · ${money(o.total)} آجل` : `تم التسليم واستلمت ${money(o.total)}`, 'good'));
     }
-    if (o.status === 'with_courier') b.push(`<div class="note info">${icon('truck', 'sm')} الطلب مع ${esc(o.courierName)} في الطريق للعميل.</div>`);
+    if (o.status === 'with_courier') b.push(`<div class="note info">${icon('truck', 'sm')} الطلب مع ${esc(o.courierName)} في الطريق للعميل.${o.courierVehicle ? `<br><small>${esc(o.courierVehicle)}</small>` : ''}</div>`);
   }
   if (u.role === 'courier') {
     if (availTask(o)) b.push(btn('courierTake', `اقبل المهمة · ربحك ${money(o.deliveryFee)}`));
@@ -2430,7 +2484,7 @@ function ratingCard(o) {
   const u = me();
   if (o.status === 'delivered' && String(u.id) === String(o.customerId)) {
     return card(`كيف كانت خدمة ${esc(o.providerName)}؟`, `<textarea id="rate-text" data-bind="state.rateText" rows="2" placeholder="كلمة عن الخدمة (اختياري)">${esc(state.rateText)}</textarea>
-      <div class="qrate in"><span class="qr-l">اضغط النجوم للتقييم:</span>${qrStars(o.id)}</div>`);
+      <div class="qrate in"><span class="qr-l">اضغط النجوم للتقييم:</span>${qrStars(o.id)}<span class="qr-ret"><span class="muted">التقييم يعني إنك استلمت الطلب بدون ملاحظات</span>${canReturn(o) ? `<button type="button" class="link" data-act="retOpen" data-id="${o.id}">عندك ملاحظة؟ إرجاع</button>` : ''}</span></div>`);
   }
   if (o.rating) return card('التقييم', `<div class="stars ro">${[1, 2, 3, 4, 5].map(n => `<span class="${n <= o.rating.stars ? 'on' : ''}">${icon('star')}</span>`).join('')}</div>${o.rating.comment ? `<div class="sm">${showTr(o.rating.comment, o.ratingTr)}</div>` : ''}`);
   return '';
@@ -2477,7 +2531,9 @@ VIEWS.p_orders = u => {
   const working = os.filter(o => o.providerId === u.id && ['accepted', 'in_progress', 'with_courier'].includes(o.status));
   const done = os.filter(o => o.providerId === u.id && ['delivered', 'closed', 'cancelled', 'rejected'].includes(o.status));
   const k = state.sub.p_orders;
-  return commAlert(u) + locNote + installCard('تنبيهات الطلبات توصلك أسرع، ويفتح بضغطة من شاشتك.') + seg('p_orders', [['targeted', 'موجّهة لي', targeted.filter(o => !quotedByMe(o)).length, custNames(targeted)], ['open', 'مفتوحة في الحي', open.filter(o => !quotedByMe(o)).length, custNames(open)], ['working', 'قيد التنفيذ', working.length, custNames(working)], ['done', 'منتهية', done.filter(isDue).length, done.filter(isDue).length ? 'آجل غير مسدد: ' + custNames(done.filter(isDue)) : '']]) +
+  const rets = os.filter(o => o.providerId === u.id && o.ret?.status === 'pending');
+  const retNote = rets.length ? `<div class="note warn">${icon('refresh', 'sm')}<span><b>طلبات إرجاع تنتظر ردك (${rets.length}):</b> ${rets.map(o => `<button class="link" data-act="open" data-v="order" data-id="${o.id}">#${o.id} ${esc(o.customerName || '')}</button>`).join('، ')}</span></div>` : '';
+  return commAlert(u) + retNote + locNote + installCard('تنبيهات الطلبات توصلك أسرع، ويفتح بضغطة من شاشتك.') + seg('p_orders', [['targeted', 'موجّهة لي', targeted.filter(o => !quotedByMe(o)).length, custNames(targeted)], ['open', 'مفتوحة في الحي', open.filter(o => !quotedByMe(o)).length, custNames(open)], ['working', 'قيد التنفيذ', working.length, custNames(working)], ['done', 'منتهية', done.filter(isDue).length, done.filter(isDue).length ? 'آجل غير مسدد: ' + custNames(done.filter(isDue)) : '']]) +
     (k === 'targeted' ? listOr(targeted, 'ما فيه طلبات موجّهة لك الآن. لما يضيفك عميل لمفضلته أو يختارك، تظهر طلباته هنا.')
       : k === 'open' ? (open.length ? `<p class="muted sm">طلبات ${catNames(u)} المفتوحة في أحيائك. أرسل عرضك والعميل يختار.</p>${listOr(open, '')}` : empty('ما فيه طلبات مفتوحة في أحيائك الآن.'))
         : k === 'working' ? listOr(working, 'ما فيه طلبات قيد التنفيذ.') : groupedOrders(done, o => o.customerId, o => o.customerName, 'ما فيه طلبات منتهية في هذه الفترة.'));
@@ -2581,6 +2637,7 @@ VIEWS.c_wallet = u => {
   const col = t.reduce((s, o) => s + o.total, 0), shops = t.reduce((s, o) => s + o.subtotal, 0), earn = t.reduce((s, o) => s + o.deliveryFee, 0);
   return `<div class="tiles"><div class="tile hl"><span>أرباح التوصيل</span><b class="num">${money(earn)}</b><small>${t.length} مهمة</small></div>
     <div class="tile"><span>مبالغ حصّلتها</span><b class="num">${money(col)}</b><small>من العملاء</small></div></div>
+    ${card('وسيلة النقل', `<p class="muted sm" style="margin-top:0">${u.vehicle ? `${VEH[u.veh?.type]?.i || ''} ${esc(u.vehicle)}` : 'ما سجّلت وسيلة نقلك بعد.'} تظهر للعميل والمحل عشان يعرفونك وقت الاستلام.</p><form data-form="vehSave" class="stack">${vehFields(state.vehDraft || u.veh, '')}<button class="btn dark block">حفظ</button></form>`)}
     ${card('المستحق للمحلات', `<p class="sm">حصّلت من العملاء ${money(col)}: منها ${money(shops)} قيمة طلبات تسلّمها للمحلات، و${money(earn)} رسوم توصيل لك.</p>`)}
     ${accountCard()}`;
 };
@@ -3279,6 +3336,7 @@ function sheetHtml() {
       ${!lock && r === 'provider' && cur !== 'provider' && !(x.cats || []).length ? `<label class="fld" for="eu-cat"><span>خدمته</span><select id="eu-cat" name="cat">${CATS.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select></label>` : ''}
       ${r === 'provider' ? (() => { const L = state.euLoc || (state.euLoc = { district: (x?.districts || [])[0] || '' }); return `<div class="row2">${cityDistFields(L, 'euLoc', 'eu', null, ['مدينة المحل', 'حي المحل'])}</div>` })() : ''}
       ${!lock && r !== cur ? `<div class="note ${r === 'admin' ? 'bad' : ''}">${icon('shield', 'sm')}<span>${r === 'admin' ? 'مدير المنصة يشوف كل البيانات ويعتمد ويوقف الحسابات ويعدّلها. تأكد إنه شخص تثق فيه.' : r === 'manager' ? 'مدير المحل يدخل برقمه ورمزه، وله صلاحيات صاحب المحل: الطلبات والقائمة والأسعار والدخل والموظفين.' : r === 'staff' ? 'موظف المحل يدخل برقمه ورمزه، ويشتغل على طلبات المحل وتوفّر الأصناف.' : x.role === 'provider' ? 'بعد التغيير يختفي المحل من قوائم العملاء، وموظفوه ما يقدرون يدخلون.' : `بيصير ${ROLE[r]}، ويدخل بنفس رقمه ورمزه.`}</span></div>` : ''}` })()}
+    ${x?.role === 'courier' ? `<div class="veh-ed">${vehFields(state.vehDraft || x.veh || {}, '')}</div>` : ''}
     <button class="btn primary block">حفظ التعديل</button></form>` }
   if (s.type === 'resetPin') { const x = (db.users || []).find(y => y.id === s.id); h = `<h2>رمز جديد لـ ${esc(x?.name)}</h2><p class="muted sm">اكتب رمزاً من 4 أرقام وبلّغه لصاحب الحساب. يُفك القفل تلقائياً.</p><form data-form="resetPin" class="stack">
     <label class="fld" for="rp"><span>الرمز الجديد</span><input id="rp" name="pin" type="text" inputmode="numeric" maxlength="4" dir="ltr" required></label><button class="btn primary block">حفظ</button></form>` }
@@ -3293,6 +3351,7 @@ function sheetHtml() {
     <button class="btn danger block" data-act="doWithdraw">تأكيد الانسحاب</button><button class="btn ghost block" data-act="close">تراجع</button>` }
   if (s.type === 'agreeLog') h = agreeLogSheet();
   if (s.type === 'year') h = yearSheet(s);
+  if (s.type === 'ret') h = returnSheet(s);
   if (s.type === 'supAssign') { const x = (db.users || []).find(y => y.id === s.id), cur = x?.supDistricts || [];
     const owner = d => (db.users || []).find(y => y.id !== s.id && (y.supDistricts || []).includes(d));
     h = x ? `<h2>${icon('shield', 'sm')} مشرف حي: ${esc(x.name)}</h2><p class="muted sm">يعتمد المسجلين في أحيائه ويوقفهم، ويدير دليل محلاتها، ويتابع طلباتها. المال والنسب والإعدادات تبقى عندك.${db.settings.supRate ? ` حصته ${db.settings.supRate}% من قيمة طلبات أحيائه، من عمولة المنصة.` : ''}</p>
@@ -3440,12 +3499,27 @@ const ACT = {
   open(d) { if (d.v === 'order') { state.rate = 5; state.rateText = '' } go(d.v, d.v === 'order' ? +d.id : d.id) },
   back() { const t = state.stack.pop(); if (t && t.v === 'provider') state.compose.target = null; render() },
   sheet(d) {
-    state.euRole = ''; state.euDraft = null; state.euLoc = null;
+    state.euRole = ''; state.euDraft = null; state.euLoc = null; state.vehDraft = null;
     if (d.type === 'final') { state.sheet = { type: 'final', id: +d.id, k: d.k || '' }; render(); return }
     if (d.type === 'addr') { const a = d.id ? myAddrs().find(x => x.id === d.id) : null; state.addrForm = a ? { label: a.label, district: a.district, details: a.details || '', nat: a.nat || '', lat: a.lat, lng: a.lng } : { label: myAddrs().length ? 'العمل' : 'البيت', district: defAddr()?.district || db.settings.districts[0], details: '', nat: '', lat: null, lng: null }; state.locForm = state.addrForm; state.autoLocate = !hasLoc(state.addrForm) }
     if (d.type === 'shopLoc') { state.locForm = { lat: me().loc?.lat || null, lng: me().loc?.lng || null }; state.autoLocate = !hasLoc(state.locForm) }
     if (d.type === 'catalog') state.filters.cat = ''; state.sheet = { type: d.type, id: d.id ? (['item', 'resetPin', 'addr', 'editUser', 'staffPin', 'supAssign'].includes(d.type) ? d.id : +d.id) : undefined }; render() },
   close() { state.sheet = null; render() },
+  regVType(d) { state.reg.vType = d.k; render() },
+  vehType(d) { const f = document.querySelector('[data-k="' + d.k + '"][data-act="vehType"]')?.closest('form'); if (!f) return; state.vehDraft = Object.assign(vehOf(f), { type: d.k }); render() },
+  retOpen(d) { state.retQ = {}; state.retAmt = ''; state.retReason = ''; state.sheet = { type: 'ret', id: Number(d.id), shop: d.k === 'shop' }; render() },
+  retQ(d) { const o = O(state.sheet.id), i = Number(d.k), q = state.retQ; q[i] = Math.max(0, Math.min(o.items[i].qty, (q[i] || 0) + Number(d.v))); render() },
+  retAll() { const o = O(state.sheet.id); o.items.forEach((it, i) => state.retQ[i] = it.qty); render() },
+  retSend(d) { const o = O(Number(d.id)), menu = o.type === 'menu';
+    const lines = menu ? Object.entries(state.retQ).filter(([, v]) => v > 0).map(([k, v]) => ({ idx: Number(k), qty: v })) : [];
+    const shop = state.sheet.shop;
+    if (shop && !confirm('تسجيل المرتجع وتعديل مبلغ الطلب؟')) return;
+    run(shop ? 'providerReturn' : 'requestReturn', { id: o.id, lines, amount: Number(state.retAmt || 0), reason: String(state.retReason || '').trim() }, shop ? 'تم تسجيل المرتجع وتعدّل المبلغ' : 'وصل طلب الإرجاع للمحل', () => { state.sheet = null }) },
+  retCancel(d) { if (confirm('إلغاء طلب الإرجاع؟')) run('cancelReturn', { id: Number(d.id) }, 'أُلغي طلب الإرجاع') },
+  retDecide(d) { const note = (document.getElementById('ret-note')?.value || '').trim(), ok = d.k === '1';
+    if (!ok && note.length < 3) { toast('اكتب سبب الرفض للعميل'); document.getElementById('ret-note')?.focus(); return }
+    if (ok && !confirm('قبول الإرجاع وتعديل مبلغ الطلب؟')) return;
+    run('decideReturn', { id: Number(d.id), ok, note }, ok ? 'تم قبول الإرجاع وتعدّل المبلغ' : 'تم رفض طلب الإرجاع') },
   supRemove(d) { if (confirm('إلغاء صفة مشرف الحي؟')) run('setSup', { userId: d.id, districts: [] }, 'أُلغي الإشراف', () => { state.sheet = null }) },
   supStatus(d) { if (d.k === 'rejected' && !confirm('رفض طلب الانضمام؟')) return; run('setUserStatus', { userId: d.id, status: d.k }, { active: 'تم الاعتماد ✓', blocked: 'تم إيقاف الحساب', rejected: 'تم رفض الطلب' }[d.k]) },
   yearOpen() { state.sheet = { type: 'year', y: new Date().getFullYear() }; render() },
@@ -3757,7 +3831,7 @@ const FORMS = {
     if (r.role === 'provider' && !r.cats.length) { toast(enMsg('اختر خدمة واحدة على الأقل')); return }
     if (r.role === 'provider' && !r.district) { toast(enMsg('اختر حياً واحداً على الأقل')); return }
     const districts = state.config?.districts || [];
-    run('register', { ref: lsGet(LS_REF) || '', role: r.role, name: r.name.trim(), phone: digits(r.phone), pin: digits(r.pin), district: r.district || districts[0], details: r.details.trim(), cat: r.cats[0], cats: r.cats, dirId: r.dirId || '', hours: r.hours.trim(), vehicle: r.vehicle.trim(), districts: r.role === 'provider' ? [r.district] : r.districts, lang: r.lang },
+    run('register', { ref: lsGet(LS_REF) || '', role: r.role, name: r.name.trim(), phone: digits(r.phone), pin: digits(r.pin), district: r.district || districts[0], details: r.details.trim(), cat: r.cats[0], cats: r.cats, dirId: r.dirId || '', veh: r.role === 'courier' ? { type: r.vType || '', model: (r.vModel || '').trim(), color: (r.vColor || '').trim(), plate: (r.vPlate || '').trim() } : null, hours: r.hours.trim(), vehicle: r.vehicle.trim(), districts: r.role === 'provider' ? [r.district] : r.districts, lang: r.lang },
       () => me().status === 'active' ? `أهلاً ${me().name}، حسابك جاهز` : 'وصل طلب انضمامك للإدارة', () => { state.boot = 'ready'; state.tab = ''; const gr = state.guest && state.guest.shop.id; state.guest = null; if (gr && me().role === 'customer') setTimeout(() => { lsSet(LS_REF, ''); if (P(gr)) go('provider', gr) }, 0); state.reg = { role: 'customer', name: '', phone: '', pin: '', pin2: '', district: '', details: '', cat: '', cats: [], hours: '', vehicle: '', districts: [], lang: UI } });
   },
   'text-order'(f) {
@@ -3784,7 +3858,7 @@ const FORMS = {
   staffPin(f) { const pin = digits(new FormData(f).get('pin')); if (!/^\d{4}$/.test(pin)) { toast('الرمز 4 أرقام'); return } run('staffStatus', { userId: state.sheet.id, pin }, 'تم تعيين الرمز', () => { state.sheet = null }) },
   editUser(f) { const fd = new FormData(f), x = (db.users || []).find(y => y.id === state.sheet.id), role = fd.get('role') || (x ? roleKey(x) : '');
     if (role === 'admin' && x?.role !== 'admin' && !confirm(`تأكيد: ${x?.name} يصير مدير منصة بكامل الصلاحيات؟`)) return;
-    run('editUser', { userId: state.sheet.id, name: (fd.get('name') || '').trim(), phone: fd.get('phone') || x?.phone, role, cat: fd.get('cat') || '', shopId: fd.get('shopId') || '', district: role === 'provider' && state.euLoc ? state.euLoc.district : '' }, role !== (x ? roleKey(x) : '') ? `تم التعديل، وصار ${ROLE[role]}` : 'تم حفظ التعديل', () => { state.sheet = null; state.euRole = ''; state.euDraft = null }) },
+    run('editUser', { userId: state.sheet.id, name: (fd.get('name') || '').trim(), phone: fd.get('phone') || x?.phone, role, cat: fd.get('cat') || '', shopId: fd.get('shopId') || '', district: role === 'provider' && state.euLoc ? state.euLoc.district : '', veh: x?.role === 'courier' ? vehOf(f) : undefined }, role !== (x ? roleKey(x) : '') ? `تم التعديل، وصار ${ROLE[role]}` : 'تم حفظ التعديل', () => { state.sheet = null; state.euRole = ''; state.euDraft = null }) },
   resetPin(f) { const pin = digits(new FormData(f).get('pin')); if (!/^\d{4}$/.test(pin)) { toast('الرمز 4 أرقام'); return } const id = state.sheet.id; run('resetPin', { userId: id, pin }, 'تم تعيين الرمز الجديد', () => { state.sheet = null }) },
   shop(f) {
     const fd = new FormData(f);
@@ -3826,6 +3900,7 @@ const FORMS = {
     run('dropItem', { id: Number(f.dataset.id), idx: Number(f.dataset.k), itemId: f.dataset.item, note: String(fd.get('note') || '').trim(), markOut: fd.get('markOut') === 'on' }, 'انحذف الصنف وتعدّل المبلغ', () => { state.sheet = null });
   },
   supAssign(f) { const ds = [...f.querySelectorAll('input[name=d]:checked')].map(x => x.value); run('setSup', { userId: f.dataset.id, districts: ds }, ds.length ? 'تم تكليفه مشرفاً للحي' : 'أُلغي الإشراف', () => { state.sheet = null }) },
+  vehSave(f) { run('saveProfile', { name: me().name, veh: vehOf(f) }, 'حُفظت وسيلة النقل', () => { state.vehDraft = null }) },
   settings(f) {
     const fd = new FormData(f);
     const v = { trial: fd.get('trial') === 'on', trialEnds: fd.get('trialEnds'), platformRate: fd.get('platformRate'), brokerPlatformRate: fd.get('brokerPlatformRate'), brokerRate: fd.get('brokerRate'), dueDay: fd.get('dueDay') }, s = db.settings;
