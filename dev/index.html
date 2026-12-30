@@ -577,8 +577,8 @@ details.orig span{font-size:13px;color:var(--muted)}
    ضع رابط تطبيق الويب في API_URL.
    ============================================================ */
 /* رقم الإصدار: يُرفع مع كل تحديث، ويظهر في زاوية التطبيق */
-const APP_VERSION = '3.59';
-const NEED_SERVER = '3.22'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
+const APP_VERSION = '3.60';
+const NEED_SERVER = '3.24'; /* أقل إصدار للخادم تحتاجه هذه الواجهة */
 const verNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(1000, i), 0);
 /* بيئتان: التشغيل على الرابط الأساسي، والتطوير على /dev/ بنفس الملف */
 const API_PROD = 'https://script.google.com/macros/s/AKfycbznWE9rT2Jv8LhJvek3hIe04uadL6bF6WDL_S_pltjmNCdQJsEAcTm7QFTJWOl_l1w/exec';
@@ -1798,7 +1798,8 @@ function authView() {
         ${f('r-hours', 'hours', tx('أوقات العمل', 'Working hours'), `placeholder="${tx('مثال: 7 ص – 11 م', 'e.g. 7 AM – 11 PM')}"`)}
         ${cityDistFields(r, 'reg', 'rp', state.config, [tx('مدينة المحل', 'Shop city'), tx('حي المحل', 'Shop district')])}
         ${regDirPick(r)}` : ''}
-      ${r.role === 'courier' ? `<div class="veh-reg">${vehFields({ type: r.vType, model: r.vModel, color: r.vColor, plate: r.vPlate }, 'regVType')}</div>` : ''}
+      ${r.role === 'courier' ? `<div class="veh-reg">${vehFields({ type: r.vType, model: r.vModel, color: r.vColor, plate: r.vPlate }, 'regVType')}</div>
+        <div class="fld"><span>${tx('الأحياء اللي تخدمها', 'Districts you serve')}</span>${distChips(r.districts || [], 'regCDist', state.config)}</div>` : ''}
       ${r.role !== 'customer' || en || r.lang !== 'ar' ? `<label class="fld" for="r-lang"><span>${langLbl}</span>${langSelect('r-lang', r.lang, 'data-bind="reg.lang"')}</label>` : ''}
       ${r.role !== 'customer' ? `<div class="note info">${icon('shield', 'sm')} ${tx('حسابك يتفعّل بعد اعتماد إدارة المنصة.', 'Your account is activated after the platform admin approves it.')}</div>` : ''}
       <button class="btn primary block">${tx('إنشاء الحساب', 'Create account')}</button></form></section>
@@ -2639,6 +2640,7 @@ VIEWS.c_wallet = u => {
   const col = t.reduce((s, o) => s + o.total, 0), shops = t.reduce((s, o) => s + o.subtotal, 0), earn = t.reduce((s, o) => s + o.deliveryFee, 0);
   return `<div class="tiles"><div class="tile hl"><span>أرباح التوصيل</span><b class="num">${money(earn)}</b><small>${t.length} مهمة</small></div>
     <div class="tile"><span>مبالغ حصّلتها</span><b class="num">${money(col)}</b><small>من العملاء</small></div></div>
+    ${distsCard(u)}
     ${card('وسيلة النقل', `<p class="muted sm" style="margin-top:0">${u.vehicle ? `${VEH[u.veh?.type]?.i || ''} ${esc(u.vehicle)}` : 'ما سجّلت وسيلة نقلك بعد.'} تظهر للعميل والمحل عشان يعرفونك وقت الاستلام.</p><form data-form="vehSave" class="stack">${vehFields(state.vehDraft || u.veh, '')}<button class="btn dark block">حفظ</button></form>`)}
     ${card('المستحق للمحلات', `<p class="sm">حصّلت من العملاء ${money(col)}: منها ${money(shops)} قيمة طلبات تسلّمها للمحلات، و${money(earn)} رسوم توصيل لك.</p>`)}
     ${accountCard()}`;
@@ -2648,7 +2650,7 @@ VIEWS.b_mine = u => listOr(db.orders.filter(o => o.brokerId === u.id).sort(byNew
 VIEWS.b_wallet = u => {
   const t = db.orders.filter(o => o.brokerId === u.id), done = t.filter(o => ['delivered', 'closed'].includes(o.status));
   return `<div class="tiles"><div class="tile hl"><span>عمولتك</span><b class="num">${money(done.reduce((s, o) => s + o.brokerFee, 0))}</b><small>${db.settings.trial ? 'مجانية في التجربة' : `${db.settings.brokerRate}% من قيمة الطلب`}</small></div>
-    <div class="tile"><span>طلبات أسندتها</span><b class="num">${t.length}</b><small>${done.length} منها منتهية</small></div></div>${accountCard()}`;
+    <div class="tile"><span>طلبات أسندتها</span><b class="num">${t.length}</b><small>${done.length} منها منتهية</small></div></div>${distsCard(u)}${accountCard()}`;
 };
 /* ============================================================
    المدن والأحياء
@@ -2661,6 +2663,16 @@ function citiesOf(src) {
 function distEntries(cs) {
   const cnt = {}; cs.forEach(c => c.districts.forEach(n => { cnt[n] = (cnt[n] || 0) + 1 }));
   return cs.map(c => ({ name: c.name, list: c.districts.map(n => ({ n, k: cnt[n] > 1 ? `${n} (${c.name})` : n })) }));
+}
+/* اختيار أحياء متعددة (للمندوب والمنسق) */
+function distChips(sel, act, src) {
+  const cs = distEntries(citiesOf(src)).filter(c => c.list.length);
+  return cs.map(c => `${cs.length > 1 ? `<div class="field-label" style="margin:6px 0 4px">${esc(c.name)}</div>` : ''}<div class="chips">${c.list.map(x => `<button type="button" class="chip ${sel.includes(x.k) ? 'on' : ''}" aria-pressed="${sel.includes(x.k)}" data-act="${act}" data-k="${esc(x.k)}">${sel.includes(x.k) ? '✓ ' : ''}${esc(x.n)}</button>`).join('')}</div>`).join('');
+}
+function distsCard(u) {
+  const sel = state.myDists || u.districts || [], dirty = state.myDists && state.myDists.join('|') !== (u.districts || []).join('|');
+  return card('الأحياء اللي أخدمها', `<p class="muted sm" style="margin-top:0">${u.role === 'courier' ? 'تطلع لك مهام التوصيل في هذي الأحياء بس.' : 'تطلع لك الطلبات المفتوحة في هذي الأحياء بس.'} اختر حي واحد أو أكثر.</p>
+    ${distChips(sel, 'myDist')}${dirty ? `<button class="btn dark block" data-act="myDistSave" style="margin-top:10px">حفظ الأحياء</button>` : ''}`);
 }
 function distOptions(sel, src) {
   const cs = distEntries(citiesOf(src)).filter(c => c.list.length), o = x => `<option value="${esc(x.k)}" ${sel === x.k ? 'selected' : ''}>${esc(x.n)}</option>`;
@@ -3507,6 +3519,9 @@ const ACT = {
     if (d.type === 'shopLoc') { state.locForm = { lat: me().loc?.lat || null, lng: me().loc?.lng || null }; state.autoLocate = !hasLoc(state.locForm) }
     if (d.type === 'catalog') state.filters.cat = ''; state.sheet = { type: d.type, id: d.id ? (['item', 'resetPin', 'addr', 'editUser', 'staffPin', 'supAssign'].includes(d.type) ? d.id : +d.id) : undefined }; render() },
   close() { state.sheet = null; render() },
+  regCDist(d) { const r = state.reg; r.districts = (r.districts || []).includes(d.k) ? r.districts.filter(x => x !== d.k) : (r.districts || []).concat(d.k); render() },
+  myDist(d) { const cur = state.myDists || (me().districts || []).slice(); state.myDists = cur.includes(d.k) ? cur.filter(x => x !== d.k) : cur.concat(d.k); render() },
+  myDistSave() { if (!state.myDists?.length) { toast('اختر حي واحد على الأقل'); return } run('saveProfile', { name: me().name, districts: state.myDists }, 'حُفظت الأحياء', () => { state.myDists = null }) },
   regVType(d) { state.reg.vType = d.k; render() },
   vehType(d) { const f = document.querySelector('[data-k="' + d.k + '"][data-act="vehType"]')?.closest('form'); if (!f) return; state.vehDraft = Object.assign(vehOf(f), { type: d.k }); render() },
   retOpen(d) { state.retQ = {}; state.retAmt = ''; state.retReason = ''; state.sheet = { type: 'ret', id: Number(d.id), shop: d.k === 'shop' }; render() },
